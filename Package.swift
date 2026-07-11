@@ -16,6 +16,13 @@ let package = Package(
             dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // AIDEV-NOTE: OS-PROBE-PKG; headless end-to-end smoke test — drives every real reader on the
+        // host hardware (no GUI / NSStatusItem) and prints titles. `swift run OSProbe`.
+        .executableTarget(
+            name: "OSProbe",
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .target(
             name: "OpenStatKit",
             swiftSettings: [.swiftLanguageMode(.v5)]

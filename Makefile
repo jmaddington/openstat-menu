@@ -4,7 +4,7 @@
 # DEVELOPER_DIR (no sudo xcode-select needed). Build/run work fine with either toolchain.
 DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 
-.PHONY: build test run clean
+.PHONY: build test run probe clean
 
 build:
 	swift build
@@ -14,6 +14,11 @@ test:
 
 run:
 	swift run OpenStat
+
+# Headless end-to-end smoke test: drives every real reader on this host and prints live values.
+# Exits non-zero if any reader returns nothing. No GUI / menu-bar items created.
+probe:
+	swift run OSProbe
 
 clean:
 	swift package clean
