@@ -10,15 +10,19 @@ public final class MenuBarController {
     private var items: [String: NSStatusItem] = [:]
     private let scheduler = SamplingScheduler()
     private var modules: [MenuBarModule] = []
+    private let preferences: Preferences
 
-    public init() {}
+    public init(preferences: Preferences = .shared) {
+        self.preferences = preferences
+    }
 
     public func register(_ module: MenuBarModule) {
         modules.append(module)
     }
 
     public func start() {
-        for module in modules {
+        // AIDEV-NOTE: OS-CTRL-PREF; only start modules the user hasn't disabled (Preferences).
+        for module in modules where preferences.isEnabled(module.id) {
             let item = statusBar.statusItem(withLength: NSStatusItem.variableLength)
             item.button?.title = module.displayName
             item.menu = makeMenu(for: module)
@@ -32,7 +36,7 @@ public final class MenuBarController {
                 }
             }
         }
-        Log.general.info("MenuBarController started \(self.modules.count, privacy: .public) modules [OS-CTRL01]")
+        Log.general.info("MenuBarController started \(self.items.count, privacy: .public) of \(self.modules.count, privacy: .public) modules [OS-CTRL01]")
     }
 
     public func stop() {
