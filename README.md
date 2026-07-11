@@ -32,12 +32,31 @@ Apple Silicon (M1 Max). Remaining: UX polish (Phase 4) and signed/notarized dist
 ## Build & run (development)
 
 ```bash
-swift build          # compile
-swift test           # run unit tests
-swift run OpenStat   # launch the menu-bar app (needs a GUI session)
+make build     # compile (swift build)
+make test      # unit tests (wraps DEVELOPER_DIR=Xcode; see below)
+make probe     # headless end-to-end: print every reader's live value on this host
+make run       # launch the menu-bar app (needs a GUI session)
 ```
 
 The app runs as an accessory (menu-bar only, no Dock icon). Quit from any item's menu.
+
+> **Toolchain note:** `make test` points `DEVELOPER_DIR` at `/Applications/Xcode.app` because XCTest
+> ships with full Xcode, not the Command Line Tools. Plain `swift test` fails with "no such module
+> 'XCTest'". `build`/`run`/`probe` work with either toolchain.
+
+## Packaging & release
+
+```bash
+scripts/bundle.sh                                        # build + assemble OpenStat.app (ad-hoc signed)
+DEVELOPER_ID="Developer ID Application: … (TEAMID)" \
+  scripts/notarize.sh                                    # sign + notarize + staple + DMG
+```
+
+`bundle.sh` wraps the release binary in a proper `.app` (Info.plist with `LSUIElement`). Because the
+temperature/GPU readers use private IOKit/SMC/IOHID APIs, the app is **not sandboxed** and ships via
+**Developer-ID notarization**, not the Mac App Store. `notarize.sh` is the only step needing an Apple
+Developer account (see the script header for one-time `notarytool` credential setup). Sparkle
+auto-update and the Homebrew cask are pending a public release.
 
 ## Architecture
 

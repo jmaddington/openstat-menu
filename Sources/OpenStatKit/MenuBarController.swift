@@ -5,7 +5,7 @@ import AppKit
 ///
 /// AIDEV-NOTE: main-thread class (no actor annotation in v5 mode). All public methods and `apply`
 /// run on the main thread; only `MenuBarModule.sample()` runs on the scheduler's background queue.
-public final class MenuBarController {
+public final class MenuBarController: NSObject {
     private let statusBar = NSStatusBar.system
     private var items: [String: NSStatusItem] = [:]
     private let scheduler = SamplingScheduler()
@@ -14,6 +14,7 @@ public final class MenuBarController {
 
     public init(preferences: Preferences = .shared) {
         self.preferences = preferences
+        super.init()
     }
 
     public func register(_ module: MenuBarModule) {
@@ -66,9 +67,35 @@ public final class MenuBarController {
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
+
+        // AIDEV-NOTE: OS-CTRL-LOGIN; each module's menu carries the same Launch-at-Login toggle;
+        // state is refreshed on open via menuNeedsUpdate so all menus stay in sync after a toggle.
+        let launchItem = NSMenuItem(title: "Launch at Login",
+                                    action: #selector(toggleLaunchAtLogin(_:)),
+                                    keyEquivalent: "")
+        launchItem.target = self
+        launchItem.state = LaunchAtLogin.isEnabled ? .on : .off
+        menu.addItem(launchItem)
+        menu.addItem(.separator())
+
         menu.addItem(NSMenuItem(title: "Quit OpenStat",
                                 action: #selector(NSApplication.terminate(_:)),
                                 keyEquivalent: "q"))
+        menu.delegate = self
         return menu
+    }
+
+    @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
+        LaunchAtLogin.setEnabled(!LaunchAtLogin.isEnabled)
+        sender.state = LaunchAtLogin.isEnabled ? .on : .off
+    }
+}
+
+extension MenuBarController: NSMenuDelegate {
+    /// Refresh the Launch-at-Login checkmark when a menu opens (state can change from another menu).
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items where item.action == #selector(toggleLaunchAtLogin(_:)) {
+            item.state = LaunchAtLogin.isEnabled ? .on : .off
+        }
     }
 }

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- AIDEV-NOTE: OS-PLIST; app-bundle Info.plist assembled into OpenStat.app by scripts/bundle.sh.
+         LSUIElement=YES makes it a menu-bar-only (agent) app with no Dock icon. -->
+    <key>CFBundleName</key>
+    <string>OpenStat</string>
+    <key>CFBundleDisplayName</key>
+    <string>OpenStat</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.openstat.app</string>
+    <key>CFBundleExecutable</key>
+    <string>OpenStat</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleVersion</key>
+    <string>0.1.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>MIT License. Copyright (c) 2026 OpenStat contributors.</string>
+</dict>
+</plist>
