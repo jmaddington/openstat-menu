@@ -83,6 +83,15 @@ Sensor names on M-series: `pACC MTR Temp Sensor` (P-core cluster), `eACC MTR Tem
 `gas gauge battery`. btop averages only `eACC`/`pACC` for "CPU temp" and excludes negative
 `PMU tdev*`. **No root; but private API → no App Store / no sandbox.**
 
+> **⚠️ EMPIRICAL CORRECTION (verified 2026-07-11 on Apple M1 Max, during Phase 3):** this table is
+> NOT reliable across chips. On the M1 Max dev box, IOHID does **not** expose the classifiable
+> `pACC/eACC/GPU/SOC "MTR Temp Sensor"` names above — only generic `PMU tdie*`/`tdev*`/`TP*`,
+> `gas gauge battery`, and `NAND CH0 temp`. So IOHID alone could not distinguish CPU vs GPU here.
+> **SMC** (§1a), by contrast, DID expose the classifiable `Tp*`/`Te*`/`Tg*`/`Ts*` key families.
+> OpenStat therefore ships **SMC as the primary classified source** with IOHID as a secondary
+> augment (battery + NAND). Treat the named-IOHID-sensor approach as chip-dependent; always probe
+> the real hardware before trusting a sensor-name table.
+
 ### 1c. Public fallbacks (coarse, supported, sandbox-safe)
 - `ProcessInfo.processInfo.thermalState` → `.nominal/.fair/.serious/.critical`. Public, but not a
   temperature; too coarse for throttle detection.
