@@ -13,7 +13,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "OpenStat",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule"],
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
@@ -27,6 +27,16 @@ let package = Package(
         ),
         .target(
             name: "MemoryModule",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "NetworkModule",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "GPUModule",
             dependencies: ["OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
