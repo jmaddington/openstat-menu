@@ -13,7 +13,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "OpenStat",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule"],
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
@@ -40,6 +40,18 @@ let package = Package(
             dependencies: ["OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // AIDEV-NOTE: OS-SEN-PKG; C bridge for the private IOHID + AppleSMC temperature symbols
+        // (undeclared in public SDK headers). Links IOKit; CoreFoundation is auto-linked. SPM
+        // synthesizes the module map from include/. See Sources/SensorKitC/include/SensorKitC.h.
+        .target(
+            name: "SensorKitC",
+            linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreFoundation")]
+        ),
+        .target(
+            name: "SensorsModule",
+            dependencies: ["OpenStatKit", "SensorKitC"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .testTarget(
             name: "OpenStatKitTests",
             dependencies: ["OpenStatKit"],
@@ -63,6 +75,11 @@ let package = Package(
         .testTarget(
             name: "NetworkModuleTests",
             dependencies: ["NetworkModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "SensorsModuleTests",
+            dependencies: ["SensorsModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]
