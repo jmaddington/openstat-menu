@@ -4,6 +4,8 @@ DerivedData/
 *.xcodeproj
 *.xcworkspace
 .DS_Store
+# harness agent worktrees (transient, per-agent isolation)
+.claude/worktrees/
 # beads local runtime state (keep the db, ignore server sockets/pids if any)
 .beads/*.sock
 .beads/*.pid
