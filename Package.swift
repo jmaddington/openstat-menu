@@ -1,0 +1,39 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// AIDEV-NOTE: SPM build (no full Xcode on dev box — see PLAN.md §0). Executable target builds an
+// AppKit menu-bar app via NSApp.setActivationPolicy(.accessory). Language mode v5 keeps early
+// AppKit + background-queue code free of strict-concurrency friction; tighten to v6 later.
+let package = Package(
+    name: "OpenStat",
+    platforms: [.macOS(.v13)],
+    products: [
+        .executable(name: "OpenStat", targets: ["OpenStat"]),
+    ],
+    targets: [
+        .executableTarget(
+            name: "OpenStat",
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "OpenStatKit",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "CPUModule",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "MemoryModule",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "OpenStatKitTests",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+    ]
+)
