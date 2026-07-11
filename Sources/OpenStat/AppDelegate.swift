@@ -1,0 +1,20 @@
+import AppKit
+import OpenStatKit
+import CPUModule
+import MemoryModule
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let controller = MenuBarController()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // AIDEV-NOTE: module registration order = left-to-right order of the menu-bar items.
+        controller.register(CPUModule())
+        controller.register(MemoryModule())
+        controller.start()
+        Log.general.info("OpenStat launched [OS-BOOT01]")
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        controller.stop()
+    }
+}
