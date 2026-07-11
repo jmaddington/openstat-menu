@@ -55,5 +55,15 @@ let package = Package(
             dependencies: ["MemoryModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .testTarget(
+            name: "GPUModuleTests",
+            dependencies: ["GPUModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "NetworkModuleTests",
+            dependencies: ["NetworkModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )
