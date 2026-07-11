@@ -4,6 +4,7 @@ import CPUModule
 import MemoryModule
 import NetworkModule
 import GPUModule
+import SensorsModule
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = MenuBarController()
@@ -12,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // AIDEV-NOTE: module registration order = left-to-right order of the menu-bar items.
         controller.register(CPUModule())
         controller.register(GPUModule())
+        controller.register(SensorsModule())
         controller.register(MemoryModule())
         controller.register(NetworkModule())
         controller.start()
