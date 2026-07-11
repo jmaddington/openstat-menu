@@ -35,5 +35,15 @@ let package = Package(
             dependencies: ["OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .testTarget(
+            name: "CPUModuleTests",
+            dependencies: ["CPUModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "MemoryModuleTests",
+            dependencies: ["MemoryModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )
