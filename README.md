@@ -8,17 +8,20 @@ per-device temperatures, and memory** live in the menu bar.
 
 ## Status
 
-Early development. See [`PLAN.md`](PLAN.md) for the full build plan and
-[`docs/`](docs/) for the technical research it's based on.
+All five requested metrics are implemented and unit-tested (62 tests), verified against live
+Apple Silicon (M1 Max). Remaining: UX polish (Phase 4) and signed/notarized distribution
+(Phase 5). See [`PLAN.md`](PLAN.md) for the full build plan and [`docs/`](docs/) for the research.
 
 | Metric | Phase | State |
 |--------|-------|-------|
-| CPU usage | 1 | scaffolded (placeholder reader) |
-| Memory | 1 | scaffolded (placeholder reader) |
-| Network | 2 | planned |
-| GPU usage | 2 | planned |
-| Temperatures | 3 | planned |
-| Power rails | v2 | deferred |
+| CPU usage | 1 | ✅ implemented (`host_processor_info`, aggregate %) |
+| Memory | 1 | ✅ implemented (`host_statistics64`, pressure) |
+| Network | 2 | ✅ implemented (`NET_RT_IFLIST2` throughput) |
+| GPU usage | 2 | ✅ implemented (`IOAccelerator` utilization) |
+| Temperatures | 3 | ✅ implemented (AppleSMC + IOHID, per-device) |
+| Power rails | v2 | ⏸ deferred |
+| UX polish (graphs, settings, popovers) | 4 | ⬜ planned |
+| Distribution (notarize, Sparkle, cask) | 5 | ⬜ planned |
 
 ## Requirements
 
