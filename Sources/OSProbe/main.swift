@@ -17,12 +17,35 @@ let modules: [MenuBarModule] = [
 for module in modules { _ = module.sample() }
 Thread.sleep(forTimeInterval: 1.5)
 
+// `--snapshot DIR` also renders each module's detail popover (light + dark) to PNGs in DIR.
+let args = CommandLine.arguments
+let snapshotDir: URL? = args.firstIndex(of: "--snapshot").flatMap { i in
+    i + 1 < args.count ? URL(fileURLWithPath: args[i + 1], isDirectory: true) : nil
+}
+if let snapshotDir {
+    try? FileManager.default.createDirectory(at: snapshotDir, withIntermediateDirectories: true)
+}
+
 print("OpenStat probe — live readings on this machine:")
 var anyNil = false
 for module in modules {
-    let title = module.sample()?.title ?? "(nil)"
+    let display = module.sample()
+    let title = display?.title ?? "(nil)"
     if title == "(nil)" { anyNil = true }
     print("  \(module.displayName.padding(toLength: 6, withPad: " ", startingAt: 0))  \(title)")
+    if let snapshotDir, let display {
+        let state = ModuleState(id: module.id, displayName: module.displayName)
+        state.update(with: display)
+        for dark in [false, true] {
+            let url = snapshotDir.appendingPathComponent("\(module.id)-\(dark ? "dark" : "light").png")
+            // Top-level code runs on the main thread; assert that for the main-actor renderer.
+            if let data = MainActor.assumeIsolated({ DetailSnapshot.png(for: state, dark: dark) }) {
+                try? data.write(to: url)
+            } else {
+                print("  snapshot failed: \(url.lastPathComponent)")
+            }
+        }
+    }
 }
 
 // Non-zero exit if any reader produced nothing, so CI/`make probe` can gate on it.
