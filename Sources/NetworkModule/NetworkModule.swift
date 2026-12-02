@@ -99,10 +99,11 @@ public final class NetworkModule: MenuBarModule {
     public init() {}
 
     public func sample() -> ModuleDisplay? {
-        guard let current = Self.readInterfaceCounters() else {
+        guard let read = Self.readInterfaceCounters() else {
             Log.modules.error("NetworkModule sample skipped: interface counters unavailable [OS-NET01]")
             return nil
         }
+        let (current, interfaceLabel) = read
         defer { previousCounters = current }
 
         guard let previous = previousCounters else {
@@ -126,7 +127,13 @@ public final class NetworkModule: MenuBarModule {
 
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: scale), color: .systemTeal)
+            graph: GraphSpec(values: history.normalized(max: scale), color: .systemTeal),
+            details: [DetailSection(rows: [
+                DetailRow("Download", humanizeRate(throughput.downBytesPerSec), color: .systemTeal),
+                DetailRow("Upload", humanizeRate(throughput.upBytesPerSec), color: .systemIndigo),
+                DetailRow("Peak total (1 min)", humanizeRate(history.values.max() ?? 0)),
+                DetailRow("Interface", interfaceLabel),
+            ])]
         )
     }
 
@@ -140,7 +147,8 @@ public final class NetworkModule: MenuBarModule {
     /// header for length/type/flags/index and only reinterpret RTM_IFINFO2 records as `if_msghdr2`.
     /// Copied out with `memcpy` (not `.pointee`) because record offsets aren't 8-byte aligned and
     /// `if_data64` holds UInt64 fields.
-    private static func readInterfaceCounters() -> InterfaceCounters? {
+    /// Also returns a display label: the primary interface name, or "All interfaces" for the fallback.
+    private static func readInterfaceCounters() -> (InterfaceCounters, String)? {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
 
         var len = 0
@@ -204,11 +212,11 @@ public final class NetworkModule: MenuBarModule {
             return nil
         }
 
-        if primaryName != nil, foundPrimary {
-            return primary
+        if let primaryName, foundPrimary {
+            return (primary, primaryName)
         }
         // No resolvable primary (e.g. offline / no default IPv4 route) — sum all non-loopback links.
-        return allNonLoopback
+        return (allNonLoopback, "All interfaces")
     }
 
     /// Name of the primary (default-route) interface via SCDynamicStore, e.g. "en0". nil when
