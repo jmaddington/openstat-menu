@@ -131,7 +131,7 @@ public final class NetworkModule: MenuBarModule {
             details: [DetailSection(rows: [
                 DetailRow("Download", humanizeRate(throughput.downBytesPerSec), color: .systemTeal),
                 DetailRow("Upload", humanizeRate(throughput.upBytesPerSec), color: .systemIndigo),
-                DetailRow("Peak total (1 min)", humanizeRate(history.values.max() ?? 0)),
+                DetailRow("Peak (1 min)", humanizeRate(history.values.max() ?? 0)),
                 DetailRow("Interface", interfaceLabel),
             ])]
         )

@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Click-through detail popover for one module: headline value, large history graph, breakdown rows,
-/// and a footer with Settings / Quit.
+/// Click-through detail popover for one module: headline value, history graph, breakdown rows, and
+/// an icon footer (Settings / Quit).
 ///
-/// AIDEV-NOTE: OS-POPOVER; width is fixed so NSHostingController's preferredContentSize only grows
-/// vertically (the Temp module can have dozens of sensor rows — the rows list scrolls past maxHeight).
+/// AIDEV-NOTE: OS-POPOVER; deliberately COMPACT (user feedback 2026-12-02: the first version was too
+/// tall for a laptop screen). Budget: 232 pt wide, ~200 pt tall for a typical module. Modules should
+/// keep to roughly 6 rows; summarize (e.g. one row per temperature device) rather than list raw data.
 struct ModuleDetailView: View {
     @ObservedObject var state: ModuleState
     var openSettings: () -> Void
@@ -13,48 +14,52 @@ struct ModuleDetailView: View {
     /// (they render as yellow placeholder boxes), so DetailSnapshot lays every row out flat.
     var scrollable = true
 
-    static let width: CGFloat = 300
-    private static let maxRowsHeight: CGFloat = 420
+    static let width: CGFloat = 232
+    private static let maxRowsHeight: CGFloat = 220
+    private static let scrollThresholdRows = 10
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(state.displayName).font(.headline)
+                Text(state.displayName).font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Text(state.title ?? "—")
-                    .font(.system(.title3, design: .rounded).monospacedDigit())
+                    .font(.system(size: 13, weight: .medium, design: .rounded).monospacedDigit())
                     .foregroundColor(Color(nsColor: state.graphColor))
             }
 
             HistoryGraph(values: state.graphValues, color: Color(nsColor: state.graphColor))
-                .frame(height: 64)
+                .frame(height: 34)
 
             if !state.hasSample {
-                Text("Collecting first sample…").font(.caption).foregroundColor(.secondary)
+                Text("Collecting first sample…").font(.system(size: 11)).foregroundColor(.secondary)
             } else if !state.details.isEmpty {
                 rows
             }
 
-            Divider()
-            HStack {
-                Button("Settings…", action: openSettings)
+            Divider().padding(.top, 2)
+            HStack(spacing: 12) {
+                Button(action: openSettings) { Image(systemName: "gearshape") }
+                    .help("Settings…")
                 Spacer()
-                Button("Quit OpenStat", action: quit)
+                Button(action: quit) { Image(systemName: "power") }
+                    .help("Quit OpenStat")
             }
             .buttonStyle(.borderless)
-            .font(.callout)
+            .font(.system(size: 11))
+            .foregroundColor(.secondary)
         }
-        .padding(14)
+        .padding(10)
         .frame(width: Self.width)
     }
 
     @ViewBuilder private var rows: some View {
-        let content = VStack(alignment: .leading, spacing: 8) {
+        let content = VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(state.details.enumerated()), id: \.offset) { _, section in
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 1) {
                     if let title = section.title {
                         Text(title.uppercased())
-                            .font(.caption2.weight(.semibold))
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundColor(.secondary)
                     }
                     ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in
@@ -63,8 +68,8 @@ struct ModuleDetailView: View {
                 }
             }
         }
-        // Only scroll when there are many rows, so short popovers size to their content.
-        if scrollable, state.details.reduce(0, { $0 + $1.rows.count }) > 14 {
+        // Only scroll when a module overflows its row budget, so short popovers size to content.
+        if scrollable, state.details.reduce(0, { $0 + $1.rows.count }) > Self.scrollThresholdRows {
             ScrollView { content }.frame(height: Self.maxRowsHeight)
         } else {
             content
@@ -75,15 +80,15 @@ struct ModuleDetailView: View {
 private struct DetailRowView: View {
     let row: DetailRow
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             if let color = row.color {
-                Circle().fill(Color(nsColor: color)).frame(width: 7, height: 7)
+                Circle().fill(Color(nsColor: color)).frame(width: 6, height: 6)
             }
-            Text(row.label).foregroundColor(.secondary)
-            Spacer(minLength: 8)
-            Text(row.value).monospacedDigit()
+            Text(row.label).foregroundColor(.secondary).lineLimit(1)
+            Spacer(minLength: 6)
+            Text(row.value).monospacedDigit().lineLimit(1)
         }
-        .font(.callout)
+        .font(.system(size: 11))
     }
 }
 
@@ -95,10 +100,10 @@ struct HistoryGraph: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.05))
+                RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.05))
                 if values.count > 1 {
                     area(in: geo.size).fill(color.opacity(0.18))
-                    line(in: geo.size).stroke(color, lineWidth: 1.5)
+                    line(in: geo.size).stroke(color, lineWidth: 1.25)
                 }
             }
         }
@@ -107,7 +112,7 @@ struct HistoryGraph: View {
     private func point(_ i: Int, _ size: CGSize) -> CGPoint {
         let x = size.width * CGFloat(i) / CGFloat(values.count - 1)
         let v = CGFloat(min(1, max(0, values[i])))
-        return CGPoint(x: x, y: size.height - v * (size.height - 4) - 2)
+        return CGPoint(x: x, y: size.height - v * (size.height - 3) - 1.5)
     }
 
     private func line(in size: CGSize) -> Path {
