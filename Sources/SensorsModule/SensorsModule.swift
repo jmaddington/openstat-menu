@@ -20,7 +20,7 @@ public final class SensorsModule: MenuBarModule {
 
     /// Category the menu-bar headline tracks. CPU is the throttle-relevant one users watch; on this
     /// M1 Max it comes from the SMC `Tp*`/`Te*` core sensors.
-    private static let headlineCategory: SensorCategory = .cpu
+    static let headlineCategory: SensorCategory = .cpu
 
     private let reader: SensorsReader
     private var history = SampleHistory(capacity: 30)
@@ -58,37 +58,29 @@ public final class SensorsModule: MenuBarModule {
         )
     }
 
-    /// Popover order: the devices users care about first, unclassified sensors last.
+    /// Row order: the devices users care about first, unclassified sensors last.
     static let sectionOrder: [SensorCategory] = [.cpu, .gpu, .soc, .memory, .ssd, .battery, .ambient, .other]
 
-    /// Per-device temperature grid: one section per category (headed by its representative mean),
-    /// rows = each plausible sensor sorted by name; `.other` collapses to a count + hottest summary. Implausible readings are dropped, as in the bar.
+    /// Per-device temperature summary: ONE row per category that has plausible readings —
+    /// "avg° / max°", labelled with the sensor count. Implausible readings are dropped, as in the bar.
     ///
-    /// AIDEV-NOTE: OS-SEN-GRID; pure (unit-tested). Names are raw SMC keys / IOHID product names —
-    /// friendly per-chip labels need a verified key map (openstat-menu-7l6).
+    /// AIDEV-NOTE: OS-SEN-GRID; pure (unit-tested). Summarized (not every sensor) to keep the popover
+    /// laptop-sized — an M1 Max exposes ~300 keys. A full per-sensor list belongs in a separate
+    /// window (openstat-menu-7l6 tracks friendlier per-chip labels).
     static func detailSections(_ readings: [TemperatureReading]) -> [DetailSection] {
         let plausible = readings.filter { SensorMath.isPlausible($0.celsius) }
-        return sectionOrder.compactMap { category in
-            let inCategory = plausible.filter { $0.category == category }
-                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            guard !inCategory.isEmpty,
-                  let mean = SensorMath.representative(inCategory, category: category) else { return nil }
-            let title = "\(category.label) · avg \(format(mean))"
-            if category == .other {
-                // Unclassified keys number 100+ on an M1 Max — summarize instead of burying the grid.
-                guard let hottest = inCategory.max(by: { $0.celsius < $1.celsius }) else { return nil }
-                return DetailSection(title: title, rows: [
-                    DetailRow("Unclassified sensors", "\(inCategory.count)"),
-                    DetailRow("Hottest (\(label(hottest)))", format(hottest.celsius)),
-                ])
-            }
-            return DetailSection(title: title, rows: inCategory.map { DetailRow(label($0), format($0.celsius)) })
+        let rows: [DetailRow] = sectionOrder.compactMap { category in
+            let values = plausible.filter { $0.category == category }.map(\.celsius)
+            guard let maxC = values.max(),
+                  let mean = SensorMath.representative(plausible, category: category) else { return nil }
+            return DetailRow("\(category.label) (\(values.count))",
+                             "\(format(mean)) · max \(format(maxC))",
+                             color: category == headlineCategory ? .systemOrange : nil)
         }
+        return rows.isEmpty ? [] : [DetailSection(rows: rows)]
     }
 
-    static func label(_ r: TemperatureReading) -> String { r.source == .smc ? r.name : "\(r.name) (HID)" }
-
-    static func format(_ celsius: Double) -> String { "\(Int(celsius.rounded()))°C" }
+    static func format(_ celsius: Double) -> String { "\(Int(celsius.rounded()))°" }
 }
 
 extension SensorCategory {
