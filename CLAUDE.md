@@ -62,10 +62,15 @@ make run        # swift run OpenStat (needs a GUI session)
 ```
 
 **Toolchain gotcha (important):** the *selected* developer dir on the dev box is Command Line
-Tools, which has **no XCTest**. Full Xcode IS installed at `/Applications/Xcode.app`, so tests run
-via `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` — the `Makefile` wraps
-this. Plain `swift test` fails with "no such module 'XCTest'". `swift build`/`swift run` work with
-either toolchain. CI (GitHub macOS runners) has Xcode selected, so it runs `swift test` directly.
+Tools, which has **no XCTest** and **no SwiftUIMacros plugin** (`@State` is a macro in the macOS 26+
+SDK). Full Xcode IS installed at `/Applications/Xcode.app`, so the `Makefile` exports
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` for every target and `scripts/bundle.sh`
+does the same. Plain `swift build`/`swift test` with CLT fail. CI (GitHub macOS runners) has Xcode
+selected, so it runs `swift build`/`swift test` directly.
+
+**Headless UI check:** `swift run OSProbe --snapshot DIR` (with DEVELOPER_DIR set) renders every
+module's detail popover, light + dark, to PNGs from live readings. No menu bar needed. Footer buttons
+show as yellow placeholder boxes (ImageRenderer can't draw AppKit-backed controls), which is expected.
 
 ## Architecture Overview
 
@@ -73,7 +78,10 @@ Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring 
 
 - `OpenStatKit` — shared contract + infra: `MenuBarModule` protocol (`sample() -> ModuleDisplay?`,
   called off-main), `SamplingScheduler` (background `DispatchSourceTimer` per module),
-  `MenuBarController` (owns one `NSStatusItem` per module, applies displays on the main thread),
+  `MenuBarController` (owns one `NSStatusItem` per module, applies displays on the main thread;
+  left-click = SwiftUI detail popover, right-click = menu; runtime show/hide via `setEnabled`),
+  `ModuleState` (observable latest display per module), `DetailViews`/`SettingsView` (SwiftUI),
+  `DetailSnapshot` (offscreen popover PNGs),
   `GraphRenderer` (sparklines), `SampleHistory`, `Log`.
 - `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` — one library
   target per metric; each implements a real syscall reader behind a **pure, unit-tested math seam**.
@@ -91,7 +99,8 @@ None of the five metrics need root.
 
 ## Conventions & Patterns
 
-- **Per-module pattern:** blocking syscalls in `sample()` (off-main); factor the derivation into a
+- **Per-module pattern:** blocking syscalls in `sample()` (off-main); popover content goes in
+  `ModuleDisplay.details` (`DetailSection`/`DetailRow`), so modules never touch UI; factor the derivation into a
   pure `static func` / free function that is unit-tested (delta math, decode, filters). First
   sample that lacks a baseline returns `nil` (no bogus reading). Free kernel buffers on every path.
 - **Logging:** every logger line ends with a unique grepable `[OS-XXXnn]` code. No emoji.
