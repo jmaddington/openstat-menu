@@ -42,16 +42,19 @@ public final class CPUModule: MenuBarModule {
         let title = "\(Int(percent.rounded()))%"
         Log.modules.debug("CPUModule sample \(title, privacy: .public) [OS-CPU03]")
 
-        var details = [DetailSection(title: "Usage", rows: [
+        var rows = [
             DetailRow("User", Self.pct(split.user), color: .systemBlue),
             DetailRow("System", Self.pct(split.system), color: .systemRed),
-            DetailRow("Idle", Self.pct(split.idle)),
             DetailRow("Peak (1 min)", Self.pct(history.values.max() ?? percent)),
-        ])]
-        var cores = [DetailRow("Logical cores", "\(current.count)")]
-        if let p = Self.perfLevelCores.performance { cores.append(DetailRow("Performance", "\(p)")) }
-        if let e = Self.perfLevelCores.efficiency { cores.append(DetailRow("Efficiency", "\(e)")) }
-        details.append(DetailSection(title: "Cores", rows: cores))
+        ]
+        let cores: String
+        if let p = Self.perfLevelCores.performance, let e = Self.perfLevelCores.efficiency {
+            cores = "\(p)P + \(e)E"
+        } else {
+            cores = "\(current.count)"
+        }
+        rows.append(DetailRow("Cores", cores))
+        let details = [DetailSection(rows: rows)]
 
         return ModuleDisplay(
             title: title,

@@ -141,13 +141,13 @@ public final class MemoryModule: MenuBarModule {
             title: title,
             graph: GraphSpec(values: history.normalized(max: 1), color: pressure.color),
             details: [
-                DetailSection(title: "Used \(Int((usage.usedFraction * 100).rounded()))% of \(fmt(usage.totalBytes))", rows: [
+                DetailSection(rows: [
                     DetailRow("App", fmt(usage.appBytes), color: .systemBlue),
                     DetailRow("Wired", fmt(usage.wiredBytes), color: .systemOrange),
                     DetailRow("Compressed", fmt(usage.compressedBytes), color: .systemPurple),
-                    DetailRow("Free", fmt(usage.freeBytes)),
+                    DetailRow("Free", "\(fmt(usage.freeBytes)) of \(fmt(usage.totalBytes))"),
+                    DetailRow("Pressure", pressure.label, color: pressure.color),
                 ]),
-                DetailSection(rows: [DetailRow("Pressure", pressure.label, color: pressure.color)]),
             ]
         )
     }
