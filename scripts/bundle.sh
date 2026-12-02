@@ -17,6 +17,8 @@ CONFIG="release"
 SIGN_ID="${1:--}"   # "-" = ad-hoc
 
 cd "$ROOT"
+# SwiftUI macros (@State) need Xcode's toolchain, not the CLT one (see Makefile AIDEV-NOTE).
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 swift build -c "$CONFIG" --product "$APP_NAME"
 BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 BIN="$BIN_DIR/$APP_NAME"

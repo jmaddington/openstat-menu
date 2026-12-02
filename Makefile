@@ -1,8 +1,10 @@
 # OpenStat dev tasks.
-# AIDEV-NOTE: `swift test` needs XCTest, which ships with full Xcode — NOT with the selected
-# Command Line Tools. Xcode is installed but not the active developer dir, so we point at it via
-# DEVELOPER_DIR (no sudo xcode-select needed). Build/run work fine with either toolchain.
+# AIDEV-NOTE: every target needs full Xcode, NOT the selected Command Line Tools: `swift test` needs
+# XCTest, and the SwiftUI views need Xcode's SwiftUIMacros plugin (`@State` is a macro in the
+# macOS 26 SDK; CLT lacks the plugin). Xcode is installed but not the active developer dir, so we
+# export DEVELOPER_DIR (no sudo xcode-select needed).
 DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR
 
 .PHONY: build test run probe clean
 
@@ -10,7 +12,7 @@ build:
 	swift build
 
 test:
-	DEVELOPER_DIR=$(DEVELOPER_DIR) swift test
+	swift test
 
 run:
 	swift run OpenStat
