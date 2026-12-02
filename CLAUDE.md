@@ -72,6 +72,18 @@ selected, so it runs `swift build`/`swift test` directly.
 module's detail popover, light + dark, to PNGs from live readings. No menu bar needed. Footer buttons
 show as yellow placeholder boxes (ImageRenderer can't draw AppKit-backed controls), which is expected.
 
+## Release (signed + notarized, automatic)
+
+- **CI:** push a `vX.Y.Z` tag on a commit that is on `main` → `.github/workflows/release.yml` tests,
+  builds, Developer-ID signs, notarizes + staples `OpenStat-X.Y.Z.dmg`, and publishes a GitHub Release.
+  `build` has no secrets; `sign` holds them (`release` environment); `publish` alone can write.
+- **Secrets (one-time, real Terminal, it prompts):**
+  `scripts/ci/set-release-secrets.sh <DeveloperID.p12> ~/.appstoreconnect/private_keys/AuthKey_B2YL6DZ8DW.p8`
+  (same Developer ID + notary key as Afterimage/Murmur).
+- **Local:** `DEVELOPER_ID="Developer ID Application: … (9922U2YSY3)" scripts/notarize.sh` uses the
+  `notary` keychain profile. Pipeline = `bundle.sh` → `sign.sh` → `package.sh` (refuses to skip
+  notarization unless `NOTARIZE=0`).
+
 ## Architecture Overview
 
 Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring exelban/stats.

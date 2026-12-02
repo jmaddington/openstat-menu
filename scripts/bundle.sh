@@ -9,6 +9,7 @@
 # Usage:
 #   scripts/bundle.sh                                  # ad-hoc signed (local testing)
 #   scripts/bundle.sh "Developer ID Application: Name (TEAMID)"   # distribution signing
+#   VERSION=1.2.3 BUILD=42 scripts/bundle.sh                       # stamp version (CI does this)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,16 +30,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$APP_NAME"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+if [ -n "${VERSION:-}" ]; then
+    plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
+    plutil -replace CFBundleVersion -string "${BUILD:-$VERSION}" "$APP/Contents/Info.plist"
+fi
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
-if [ "$SIGN_ID" = "-" ]; then
-    codesign --force --sign - "$APP"
-    echo "Ad-hoc signed (local testing only — not distributable)."
-else
-    # Hardened runtime + secure timestamp are prerequisites for notarization.
-    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"
-    echo "Signed with: $SIGN_ID"
-fi
-
-codesign --verify --strict --verbose=2 "$APP"
+"$ROOT/scripts/sign.sh" "$APP" "$SIGN_ID"
 echo "Built $APP"
