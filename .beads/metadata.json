@@ -1,7 +1,10 @@
 {
   "database": "dolt",
   "backend": "dolt",
-  "dolt_mode": "embedded",
+  "dolt_mode": "server",
+  "dolt_server_host": "100.72.164.86",
+  "dolt_server_port": 3307,
+  "dolt_server_user": "beads",
   "dolt_database": "openstat_menu",
   "project_id": "90fe4e3d-c9a3-428f-b7ce-c353a80549de"
 }
