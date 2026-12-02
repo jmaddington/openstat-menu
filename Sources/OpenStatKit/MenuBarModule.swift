@@ -20,9 +20,34 @@ public protocol MenuBarModule: AnyObject {
 public struct ModuleDisplay {
     public var title: String?
     public var graph: GraphSpec?
-    public init(title: String? = nil, graph: GraphSpec? = nil) {
+    /// Breakdown shown in the click-through detail popover (empty → popover shows title + graph only).
+    public var details: [DetailSection]
+    public init(title: String? = nil, graph: GraphSpec? = nil, details: [DetailSection] = []) {
         self.title = title
         self.graph = graph
+        self.details = details
+    }
+}
+
+/// A titled group of label/value rows in a module's detail popover.
+public struct DetailSection: Equatable {
+    public var title: String?
+    public var rows: [DetailRow]
+    public init(title: String? = nil, rows: [DetailRow]) {
+        self.title = title
+        self.rows = rows
+    }
+}
+
+/// One label/value line in a detail popover. `color` tints a leading dot (nil → no dot).
+public struct DetailRow: Equatable {
+    public var label: String
+    public var value: String
+    public var color: NSColor?
+    public init(_ label: String, _ value: String, color: NSColor? = nil) {
+        self.label = label
+        self.value = value
+        self.color = color
     }
 }
 
