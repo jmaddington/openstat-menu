@@ -53,7 +53,56 @@ public final class SensorsModule: MenuBarModule {
 
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: Self.graphMaxC), color: .systemOrange)
+            graph: GraphSpec(values: history.normalized(max: Self.graphMaxC), color: .systemOrange),
+            details: Self.detailSections(readings)
         )
+    }
+
+    /// Popover order: the devices users care about first, unclassified sensors last.
+    static let sectionOrder: [SensorCategory] = [.cpu, .gpu, .soc, .memory, .ssd, .battery, .ambient, .other]
+
+    /// Per-device temperature grid: one section per category (headed by its representative mean),
+    /// rows = each plausible sensor sorted by name; `.other` collapses to a count + hottest summary. Implausible readings are dropped, as in the bar.
+    ///
+    /// AIDEV-NOTE: OS-SEN-GRID; pure (unit-tested). Names are raw SMC keys / IOHID product names —
+    /// friendly per-chip labels need a verified key map (openstat-menu-7l6).
+    static func detailSections(_ readings: [TemperatureReading]) -> [DetailSection] {
+        let plausible = readings.filter { SensorMath.isPlausible($0.celsius) }
+        return sectionOrder.compactMap { category in
+            let inCategory = plausible.filter { $0.category == category }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            guard !inCategory.isEmpty,
+                  let mean = SensorMath.representative(inCategory, category: category) else { return nil }
+            let title = "\(category.label) · avg \(format(mean))"
+            if category == .other {
+                // Unclassified keys number 100+ on an M1 Max — summarize instead of burying the grid.
+                guard let hottest = inCategory.max(by: { $0.celsius < $1.celsius }) else { return nil }
+                return DetailSection(title: title, rows: [
+                    DetailRow("Unclassified sensors", "\(inCategory.count)"),
+                    DetailRow("Hottest (\(label(hottest)))", format(hottest.celsius)),
+                ])
+            }
+            return DetailSection(title: title, rows: inCategory.map { DetailRow(label($0), format($0.celsius)) })
+        }
+    }
+
+    static func label(_ r: TemperatureReading) -> String { r.source == .smc ? r.name : "\(r.name) (HID)" }
+
+    static func format(_ celsius: Double) -> String { "\(Int(celsius.rounded()))°C" }
+}
+
+extension SensorCategory {
+    /// Human-readable popover section name.
+    var label: String {
+        switch self {
+        case .cpu: return "CPU"
+        case .gpu: return "GPU"
+        case .soc: return "SoC"
+        case .memory: return "Memory"
+        case .battery: return "Battery"
+        case .ssd: return "SSD"
+        case .ambient: return "Ambient"
+        case .other: return "Other"
+        }
     }
 }
