@@ -32,7 +32,8 @@ public final class CPUModule: MenuBarModule {
             return nil
         }
 
-        guard let percent = Self.aggregatePercent(previous: previous, current: current) else {
+        guard let percent = Self.aggregatePercent(previous: previous, current: current),
+              let split = Self.breakdown(previous: previous, current: current) else {
             // No elapsed ticks between snapshots (identical/mismatched) — nothing meaningful to show.
             return nil
         }
@@ -40,10 +41,38 @@ public final class CPUModule: MenuBarModule {
         history.push(percent)
         let title = "\(Int(percent.rounded()))%"
         Log.modules.debug("CPUModule sample \(title, privacy: .public) [OS-CPU03]")
+
+        var details = [DetailSection(title: "Usage", rows: [
+            DetailRow("User", Self.pct(split.user), color: .systemBlue),
+            DetailRow("System", Self.pct(split.system), color: .systemRed),
+            DetailRow("Idle", Self.pct(split.idle)),
+            DetailRow("Peak (1 min)", Self.pct(history.values.max() ?? percent)),
+        ])]
+        var cores = [DetailRow("Logical cores", "\(current.count)")]
+        if let p = Self.perfLevelCores.performance { cores.append(DetailRow("Performance", "\(p)")) }
+        if let e = Self.perfLevelCores.efficiency { cores.append(DetailRow("Efficiency", "\(e)")) }
+        details.append(DetailSection(title: "Cores", rows: cores))
+
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: 100), color: .systemBlue)
+            graph: GraphSpec(values: history.normalized(max: 100), color: .systemBlue),
+            details: details
         )
+    }
+
+    private static func pct(_ v: Double) -> String { String(format: "%.0f%%", v) }
+
+    /// P/E core counts from `hw.perflevel{0,1}.logicalcpu` (read once; static for the process).
+    /// Counts only — mapping individual cores to clusters is still undocumented (see AIDEV-TODO).
+    private static let perfLevelCores: (performance: Int?, efficiency: Int?) = (
+        sysctlInt("hw.perflevel0.logicalcpu"), sysctlInt("hw.perflevel1.logicalcpu")
+    )
+
+    private static func sysctlInt(_ name: String) -> Int? {
+        var value: Int32 = 0
+        var len = MemoryLayout<Int32>.size
+        guard sysctlbyname(name, &value, &len, nil, 0) == 0 else { return nil }
+        return Int(value)
     }
 
     // MARK: - Tick math (pure, unit-tested)
@@ -51,6 +80,12 @@ public final class CPUModule: MenuBarModule {
     /// Per-core cumulative tick counts from `host_processor_info` (`PROCESSOR_CPU_LOAD_INFO`).
     /// Stored as `UInt32` (the raw bit pattern of the kernel's signed `integer_t` slots) so wrapping
     /// subtraction behaves like the underlying unsigned counters.
+    struct CPUBreakdown: Equatable {
+        var user: Double
+        var system: Double
+        var idle: Double
+    }
+
     struct CoreTicks: Equatable {
         var user: UInt32
         var system: UInt32
@@ -84,6 +119,23 @@ public final class CPUModule: MenuBarModule {
 
         guard sumTotal > 0 else { return nil }
         return Double(sumInUse) / Double(sumTotal) * 100.0
+    }
+
+    /// User / system / idle split (percent, summing to 100) across all cores. `nice` counts as user
+    /// (matches Activity Monitor). Same wrapping-delta rules and nil cases as `aggregatePercent`.
+    static func breakdown(previous: [CoreTicks], current: [CoreTicks]) -> CPUBreakdown? {
+        guard previous.count == current.count, !current.isEmpty else { return nil }
+        var user: UInt64 = 0, system: UInt64 = 0, idle: UInt64 = 0
+        for (prev, cur) in zip(previous, current) {
+            user   += UInt64(cur.user &- prev.user) + UInt64(cur.nice &- prev.nice)
+            system += UInt64(cur.system &- prev.system)
+            idle   += UInt64(cur.idle &- prev.idle)
+        }
+        let total = user + system + idle
+        guard total > 0 else { return nil }
+        let t = Double(total)
+        return CPUBreakdown(user: Double(user) / t * 100, system: Double(system) / t * 100,
+                            idle: Double(idle) / t * 100)
     }
 
     // MARK: - Mach syscall

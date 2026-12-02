@@ -36,8 +36,17 @@ public final class GPUModule: MenuBarModule {
         Log.modules.debug("GPUModule sample \(title, privacy: .public) [OS-GPU06]")
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple)
+            graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple),
+            details: [DetailSection(rows: [
+                DetailRow("Utilization", title, color: .systemPurple),
+                DetailRow("Peak (1 min)", "\(Int((history.values.max() ?? percent).rounded()))%"),
+                DetailRow("Average (1 min)", "\(Int(Self.mean(history.values).rounded()))%"),
+            ])]
         )
+    }
+
+    private static func mean(_ values: [Double]) -> Double {
+        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
     }
 
     // MARK: - Utilization extraction (pure, unit-tested)

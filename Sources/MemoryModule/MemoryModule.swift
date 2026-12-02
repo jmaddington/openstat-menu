@@ -78,6 +78,14 @@ enum MemoryPressure: Equatable {
         }
     }
 
+    var label: String {
+        switch self {
+        case .normal: return "Normal"
+        case .warning: return "Warning"
+        case .critical: return "Critical"
+        }
+    }
+
     var color: NSColor {
         switch self {
         case .normal: return .systemGreen
@@ -123,14 +131,24 @@ public final class MemoryModule: MenuBarModule {
 
         history.push(usage.usedFraction)
 
-        let title = Self.byteFormatter.string(fromByteCount: Int64(clamping: usage.usedBytes))
+        func fmt(_ bytes: UInt64) -> String { Self.byteFormatter.string(fromByteCount: Int64(clamping: bytes)) }
+        let title = fmt(usage.usedBytes)
         Log.modules.debug(
             "MemoryModule used=\(usage.usedBytes) total=\(total) frac=\(usage.usedFraction, format: .fixed(precision: 3)) pressure=\(String(describing: pressure), privacy: .public) [OS-MEM06]"
         )
 
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: 1), color: pressure.color)
+            graph: GraphSpec(values: history.normalized(max: 1), color: pressure.color),
+            details: [
+                DetailSection(title: "Used \(Int((usage.usedFraction * 100).rounded()))% of \(fmt(usage.totalBytes))", rows: [
+                    DetailRow("App", fmt(usage.appBytes), color: .systemBlue),
+                    DetailRow("Wired", fmt(usage.wiredBytes), color: .systemOrange),
+                    DetailRow("Compressed", fmt(usage.compressedBytes), color: .systemPurple),
+                    DetailRow("Free", fmt(usage.freeBytes)),
+                ]),
+                DetailSection(rows: [DetailRow("Pressure", pressure.label, color: pressure.color)]),
+            ]
         )
     }
 
