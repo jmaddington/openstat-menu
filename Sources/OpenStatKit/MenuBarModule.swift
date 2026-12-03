@@ -12,54 +12,87 @@ public protocol MenuBarModule: AnyObject {
     var displayName: String { get }
     /// Sampling period in seconds.
     var sampleInterval: TimeInterval { get }
+    /// SF Symbol drawn in the menu bar (the item is icon-width; values live in the dropdown).
+    var symbolName: String { get }
     /// Called off the main thread every `sampleInterval`. Return what to show, or nil to skip redraw.
     func sample() -> ModuleDisplay?
+    /// Called on the main thread when this module's dropdown opens/closes, so expensive detail-only
+    /// work (e.g. the process scan) runs only while someone is looking. Default: no-op.
+    func detailVisibilityChanged(_ visible: Bool)
+}
+
+public extension MenuBarModule {
+    func detailVisibilityChanged(_ visible: Bool) {}
 }
 
 /// What a module wants shown in its menu-bar item on a given tick.
 public struct ModuleDisplay {
+    /// Headline value, e.g. "42%". Shown in the dropdown header and the item's tooltip (not the bar).
     public var title: String?
     public var graph: GraphSpec?
-    /// Breakdown shown in the click-through detail popover (empty → popover shows title + graph only).
+    /// 0...1 fill of the menu-bar icon's level bar. nil → falls back to the newest graph value.
+    public var level: Double?
+    /// Breakdown shown in the dropdown (empty → dropdown shows title + graph only).
     public var details: [DetailSection]
-    public init(title: String? = nil, graph: GraphSpec? = nil, details: [DetailSection] = []) {
+    public init(title: String? = nil, graph: GraphSpec? = nil, level: Double? = nil,
+                details: [DetailSection] = []) {
         self.title = title
         self.graph = graph
+        self.level = level
         self.details = details
     }
 }
 
-/// A titled group of label/value rows in a module's detail popover.
+/// A titled group in a module's dropdown: an optional stacked "share of a whole" bar (with its
+/// legend) followed by label/value rows.
 public struct DetailSection: Equatable {
     public var title: String?
+    public var bar: [BarSegment]
     public var rows: [DetailRow]
-    public init(title: String? = nil, rows: [DetailRow]) {
+    public init(title: String? = nil, bar: [BarSegment] = [], rows: [DetailRow] = []) {
         self.title = title
+        self.bar = bar
         self.rows = rows
     }
 }
 
-/// One label/value line in a detail popover. `color` tints a leading dot (nil → no dot).
-public struct DetailRow: Equatable {
+/// One slice of a stacked bar; also rendered as a legend entry (dot, label, value).
+public struct BarSegment: Equatable {
     public var label: String
     public var value: String
-    public var color: NSColor?
-    public init(_ label: String, _ value: String, color: NSColor? = nil) {
+    /// Share of the bar, 0...1. Segments are drawn in order; any remainder is left as empty track.
+    public var fraction: Double
+    public var color: NSColor
+    public init(_ label: String, _ value: String, fraction: Double, color: NSColor) {
         self.label = label
         self.value = value
+        self.fraction = fraction
         self.color = color
     }
 }
 
-/// A sparkline to render into the menu-bar item.
+/// One label/value line. `fraction` (0...1) adds a thin meter under the line, tinted with `color`;
+/// without a fraction, `color` tints a leading dot (nil → no dot).
+public struct DetailRow: Equatable {
+    public var label: String
+    public var value: String
+    public var color: NSColor?
+    public var fraction: Double?
+    public init(_ label: String, _ value: String, color: NSColor? = nil, fraction: Double? = nil) {
+        self.label = label
+        self.value = value
+        self.color = color
+        self.fraction = fraction
+    }
+}
+
+/// Recent history for the dropdown's graph (and, via its newest value, the menu-bar level bar).
 public struct GraphSpec {
     /// Normalized samples in 0...1, oldest → newest.
     public var values: [Double]
     public var color: NSColor
-    public var size: NSSize
-    public init(values: [Double], color: NSColor, size: NSSize = NSSize(width: 36, height: 16)) {
+    public init(values: [Double], color: NSColor) {
         self.values = values
         self.color = color
-        self.size = size
     }
 }

@@ -10,6 +10,7 @@ import OpenStatKit
 public final class CPUModule: MenuBarModule {
     public let id = "cpu"
     public let displayName = "CPU"
+    public let symbolName = "cpu"
     public let sampleInterval: TimeInterval = 2
 
     private var history = SampleHistory(capacity: 30)
@@ -19,7 +20,12 @@ public final class CPUModule: MenuBarModule {
 
     public init() {}
 
+    public func detailVisibilityChanged(_ visible: Bool) { detailVisible.set(visible) }
+
     public func sample() -> ModuleDisplay? {
+        // Process scan first, so its baseline advances even on ticks where the aggregate bails out.
+        let processRows = sampleTopProcesses()
+
         guard let current = Self.readCoreTicks() else {
             // Read failed (e.g. host_processor_info error). Skip redraw; keep prior baseline intact.
             return nil
@@ -42,25 +48,62 @@ public final class CPUModule: MenuBarModule {
         let title = "\(Int(percent.rounded()))%"
         Log.modules.debug("CPUModule sample \(title, privacy: .public) [OS-CPU03]")
 
-        var rows = [
-            DetailRow("User", Self.pct(split.user), color: .systemBlue),
-            DetailRow("System", Self.pct(split.system), color: .systemRed),
-            DetailRow("Peak (1 min)", Self.pct(history.values.max() ?? percent)),
-        ]
         let cores: String
         if let p = Self.perfLevelCores.performance, let e = Self.perfLevelCores.efficiency {
             cores = "\(p)P + \(e)E"
         } else {
             cores = "\(current.count)"
         }
-        rows.append(DetailRow("Cores", cores))
-        let details = [DetailSection(rows: rows)]
+        var details = [DetailSection(
+            title: "Usage",
+            bar: [
+                BarSegment("User", Self.pct(split.user), fraction: split.user / 100, color: .systemBlue),
+                BarSegment("System", Self.pct(split.system), fraction: split.system / 100, color: .systemRed),
+            ],
+            rows: [DetailRow("Cores", cores)]
+        )]
+        if let processRows {
+            details.append(DetailSection(title: "Top processes", rows: processRows))
+        }
 
         return ModuleDisplay(
             title: title,
             graph: GraphSpec(values: history.normalized(max: 100), color: .systemBlue),
             details: details
         )
+    }
+
+    // MARK: - Top processes (only while the dropdown is open)
+
+    private static let topProcessCount = 5
+    private let detailVisible = AtomicFlag()
+    private var previousProcesses: (at: DispatchTime, usage: [pid_t: ProcessUsage])?
+
+    /// nil while the dropdown is closed (no scan, baseline dropped). Otherwise the top CPU users
+    /// since the previous scan — or a placeholder row on the first scan, which only sets the baseline.
+    ///
+    /// AIDEV-NOTE: OS-CPU-TOP; percent is per core (200% = two cores busy), current user's processes
+    /// only (see ProcessSampler). Needs two scans, hence the brief "Measuring…" after opening.
+    private func sampleTopProcesses() -> [DetailRow]? {
+        guard detailVisible.get() else {
+            previousProcesses = nil
+            return nil
+        }
+        let now = DispatchTime.now()
+        guard let previous = previousProcesses else {
+            previousProcesses = (now, ProcessSampler.snapshot())
+            return [DetailRow("Measuring…", "")]
+        }
+        let elapsed = Double(now.uptimeNanoseconds &- previous.at.uptimeNanoseconds) / 1e9
+        // Opening the dropdown fires an immediate extra sample; a sub-half-second window is all
+        // noise, so keep the existing baseline and wait for the next regular tick.
+        guard elapsed >= 0.5 else { return [DetailRow("Measuring…", "")] }
+        let usage = ProcessSampler.snapshot()
+        previousProcesses = (now, usage)
+        let top = ProcessSampler.topCPU(previous: previous.usage, current: usage,
+                                        elapsed: elapsed, limit: Self.topProcessCount)
+        guard !top.isEmpty else { return [DetailRow("All idle", "")] }
+        return top.map { DetailRow(ProcessSampler.name(of: $0.pid), String(format: $0.percent >= 10 ? "%.0f%%" : "%.1f%%", $0.percent)) }
     }
 
     private static func pct(_ v: Double) -> String { String(format: "%.0f%%", v) }

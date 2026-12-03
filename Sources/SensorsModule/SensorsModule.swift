@@ -11,12 +11,13 @@ import OpenStatKit
 /// CPU/GPU ticks (SMC key sweep, IOHID service copy), so we sample less often (5 s).
 public final class SensorsModule: MenuBarModule {
     public let id = "sensors"
-    public let displayName = "Temp"
+    public let displayName = "Temperature"
+    public let symbolName = "thermometer.medium"
     public let sampleInterval: TimeInterval = 5
 
     /// Menu-bar sparkline scale: a fixed 110 C ceiling (the plausibility max) so the line height is
     /// comparable tick-to-tick and across launches, not auto-scaled to the recent window.
-    private static let graphMaxC = 110.0
+    static let graphMaxC = 110.0
 
     /// Category the menu-bar headline tracks. CPU is the throttle-relevant one users watch; on this
     /// M1 Max it comes from the SMC `Tp*`/`Te*` core sensors.
@@ -53,7 +54,8 @@ public final class SensorsModule: MenuBarModule {
 
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: Self.graphMaxC), color: .systemOrange),
+            graph: GraphSpec(values: history.normalized(max: Self.graphMaxC), color: Self.heatColor(cpu)),
+            level: Self.meterFraction(cpu),
             details: Self.detailSections(readings)
         )
     }
@@ -61,10 +63,10 @@ public final class SensorsModule: MenuBarModule {
     /// Row order: the devices users care about first, unclassified sensors last.
     static let sectionOrder: [SensorCategory] = [.cpu, .gpu, .soc, .memory, .ssd, .battery, .ambient, .other]
 
-    /// Per-device temperature summary: ONE row per category that has plausible readings —
-    /// "avg° / max°", labelled with the sensor count. Implausible readings are dropped, as in the bar.
+    /// Per-device temperature summary: ONE meter row per category that has plausible readings —
+    /// "avg° · max°", meter filled by the average and tinted by heat. Implausible readings are dropped.
     ///
-    /// AIDEV-NOTE: OS-SEN-GRID; pure (unit-tested). Summarized (not every sensor) to keep the popover
+    /// AIDEV-NOTE: OS-SEN-GRID; pure (unit-tested). Summarized (not every sensor) to keep the dropdown
     /// laptop-sized — an M1 Max exposes ~300 keys. A full per-sensor list belongs in a separate
     /// window (openstat-menu-7l6 tracks friendlier per-chip labels).
     static func detailSections(_ readings: [TemperatureReading]) -> [DetailSection] {
@@ -73,11 +75,20 @@ public final class SensorsModule: MenuBarModule {
             let values = plausible.filter { $0.category == category }.map(\.celsius)
             guard let maxC = values.max(),
                   let mean = SensorMath.representative(plausible, category: category) else { return nil }
-            return DetailRow("\(category.label) (\(values.count))",
-                             "\(format(mean)) · max \(format(maxC))",
-                             color: category == headlineCategory ? .systemOrange : nil)
+            return DetailRow(category.label, "\(format(mean)) · max \(format(maxC))",
+                             color: heatColor(mean), fraction: meterFraction(mean))
         }
-        return rows.isEmpty ? [] : [DetailSection(rows: rows)]
+        return rows.isEmpty ? [] : [DetailSection(title: "Average · hottest sensor", rows: rows)]
+    }
+
+    /// Meter fill: 20 °C (cold idle) → empty, 110 °C (plausibility ceiling) → full.
+    static func meterFraction(_ celsius: Double) -> Double {
+        min(1, max(0, (celsius - 20) / (graphMaxC - 20)))
+    }
+
+    /// Green below 60 °C, orange to 85 °C, red above (roughly: fine / working hard / near throttle).
+    static func heatColor(_ celsius: Double) -> NSColor {
+        celsius < 60 ? .systemGreen : (celsius < 85 ? .systemOrange : .systemRed)
     }
 
     static func format(_ celsius: Double) -> String { "\(Int(celsius.rounded()))°" }

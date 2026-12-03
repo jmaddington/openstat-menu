@@ -84,7 +84,8 @@ func humanizeRate(_ bytesPerSec: Double) -> String {
 /// `graphFloorBytesPerSec` so idle traffic doesn't fill the graph.
 public final class NetworkModule: MenuBarModule {
     public let id = "network"
-    public let displayName = "NET"
+    public let displayName = "Network"
+    public let symbolName = "arrow.up.arrow.down"
     public let sampleInterval: TimeInterval = 2
 
     /// Minimum sparkline scale (1 MB/s): below this the graph stays proportionally short instead of
@@ -120,7 +121,8 @@ public final class NetworkModule: MenuBarModule {
         history.push(throughput.totalBytesPerSec)
         let scale = Swift.max(history.values.max() ?? 0, Self.graphFloorBytesPerSec)
 
-        let title = "↓\(humanizeRate(throughput.downBytesPerSec)) ↑\(humanizeRate(throughput.upBytesPerSec))"
+        // Header + tooltip headline: just the combined rate; the dropdown rows split down/up.
+        let title = humanizeRate(throughput.totalBytesPerSec)
         Log.modules.debug(
             "NetworkModule down=\(throughput.downBytesPerSec, format: .fixed(precision: 0)) up=\(throughput.upBytesPerSec, format: .fixed(precision: 0)) B/s [OS-NET03]"
         )
@@ -131,7 +133,7 @@ public final class NetworkModule: MenuBarModule {
             details: [DetailSection(rows: [
                 DetailRow("Download", humanizeRate(throughput.downBytesPerSec), color: .systemTeal),
                 DetailRow("Upload", humanizeRate(throughput.upBytesPerSec), color: .systemIndigo),
-                DetailRow("Peak (1 min)", humanizeRate(history.values.max() ?? 0)),
+                DetailRow("Peak, last minute", humanizeRate(history.values.max() ?? 0)),
                 DetailRow("Interface", interfaceLabel),
             ])]
         )
