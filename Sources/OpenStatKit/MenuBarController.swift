@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// AIDEV-NOTE: main-thread class (no actor annotation in v5 mode). All public methods and `apply`
 /// run on the main thread; only `MenuBarModule.sample()` runs on the scheduler's background queue.
-/// Click model: LEFT click toggles the module's detail popover; RIGHT (or ctrl) click pops the
+/// Every item is icon-width (StatusIcon: symbol + level bar); the value is in the tooltip and the
+/// dropdown. Click model: LEFT click toggles the module's dropdown; RIGHT (or ctrl) click pops the
 /// small menu (Settings / Launch at Login / Quit).
 public final class MenuBarController: NSObject {
     private let statusBar = NSStatusBar.system
@@ -26,7 +27,8 @@ public final class MenuBarController: NSObject {
 
     public func register(_ module: MenuBarModule) {
         modules.append(module)
-        states[module.id] = ModuleState(id: module.id, displayName: module.displayName)
+        states[module.id] = ModuleState(id: module.id, displayName: module.displayName,
+                                        symbolName: module.symbolName)
     }
 
     public func start() {
@@ -55,9 +57,7 @@ public final class MenuBarController: NSObject {
             guard items[moduleID] == nil else { return }
             show(module)
             // Repaint immediately from the last sample instead of waiting a full interval.
-            if let state = states[moduleID], state.hasSample {
-                applyButton(title: state.title, values: state.graphValues, color: state.graphColor, to: moduleID)
-            }
+            applyButton(to: moduleID)
         } else {
             hide(moduleID)
         }
@@ -72,7 +72,11 @@ public final class MenuBarController: NSObject {
         // (incl. user cmd-drags) across hide/show and relaunch, so we never reorder items manually.
         item.autosaveName = "openstat.\(module.id)"
         if let button = item.button {
-            button.title = module.displayName
+            button.title = ""
+            button.imagePosition = .imageOnly
+            button.image = StatusIcon.image(symbolName: module.symbolName, level: 0)
+            button.toolTip = module.displayName
+            button.setAccessibilityLabel(module.displayName)
             button.identifier = NSUserInterfaceItemIdentifier(module.id)
             button.target = self
             button.action = #selector(statusItemClicked(_:))
@@ -101,23 +105,16 @@ public final class MenuBarController: NSObject {
 
     private func apply(_ display: ModuleDisplay, to id: String) {
         states[id]?.update(with: display)
-        applyButton(title: display.title, values: display.graph?.values, color: display.graph?.color,
-                    size: display.graph?.size ?? NSSize(width: 36, height: 16), to: id)
+        applyButton(to: id)
     }
 
-    private func applyButton(title: String?, values: [Double]?, color: NSColor?,
-                             size: NSSize = NSSize(width: 36, height: 16), to id: String) {
-        guard let button = items[id]?.button else { return }
-        if let values, let color, !values.isEmpty {
-            let image = GraphRenderer.sparkline(values: values, color: color, size: size)
-            image.isTemplate = false
-            button.image = image
-            button.imagePosition = title == nil ? .imageOnly : .imageLeft
-        } else {
-            button.image = nil
-            button.imagePosition = .noImage
-        }
-        button.title = title ?? ""
+    /// Redraw one item's icon + tooltip from its latest state.
+    private func applyButton(to id: String) {
+        guard let button = items[id]?.button, let state = states[id] else { return }
+        button.image = StatusIcon.image(symbolName: state.symbolName, level: state.level)
+        let summary = state.title.map { "\(state.displayName): \($0)" } ?? state.displayName
+        button.toolTip = summary
+        button.setAccessibilityLabel(summary)
     }
 
     // MARK: - Clicks
@@ -145,6 +142,10 @@ public final class MenuBarController: NSObject {
             if wasSame { return }
         }
         guard let state = states[id] else { return }
+        // Tell the module someone is looking (enables detail-only work such as the process scan),
+        // and sample right away so that detail appears without waiting a full interval.
+        modules.first { $0.id == id }?.detailVisibilityChanged(true)
+        scheduler.runNow(id: id)
         let view = ModuleDetailView(
             state: state,
             openSettings: { [weak self] in self?.popover?.close(); self?.showSettings() },
@@ -213,6 +214,9 @@ public final class MenuBarController: NSObject {
 extension MenuBarController: NSPopoverDelegate {
     public func popoverDidClose(_ notification: Notification) {
         if (notification.object as? NSPopover) === popover {
+            if let id = popoverModuleID {
+                modules.first { $0.id == id }?.detailVisibilityChanged(false)
+            }
             popover = nil
             popoverModuleID = nil
         }
