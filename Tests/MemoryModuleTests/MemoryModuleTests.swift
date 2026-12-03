@@ -80,3 +80,12 @@ final class MemoryModuleTests: XCTestCase {
         XCTAssertEqual(MemoryPressure(rawLevel: 99), .normal)
     }
 }
+
+final class MemoryFormatTests: XCTestCase {
+    func testFormatBytesIsShortBinaryUnits() {
+        XCTAssertEqual(MemoryModule.formatBytes(64 * 1_073_741_824), "64 GB")
+        XCTAssertEqual(MemoryModule.formatBytes(17_716_740_096), "16.5 GB")
+        XCTAssertEqual(MemoryModule.formatBytes(512 * 1_048_576), "512 MB")
+        XCTAssertEqual(MemoryModule.formatBytes(0), "0 MB")
+    }
+}

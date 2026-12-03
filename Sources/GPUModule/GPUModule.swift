@@ -13,6 +13,7 @@ import OpenStatKit
 public final class GPUModule: MenuBarModule {
     public let id = "gpu"
     public let displayName = "GPU"
+    public let symbolName = "square.stack.3d.up"
     public let sampleInterval: TimeInterval = 2
 
     private var history = SampleHistory(capacity: 30)
@@ -37,10 +38,9 @@ public final class GPUModule: MenuBarModule {
         return ModuleDisplay(
             title: title,
             graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple),
-            details: [DetailSection(rows: [
-                DetailRow("Utilization", title, color: .systemPurple),
-                DetailRow("Peak (1 min)", "\(Int((history.values.max() ?? percent).rounded()))%"),
-                DetailRow("Average (1 min)", "\(Int(Self.mean(history.values).rounded()))%"),
+            details: [DetailSection(title: "Last minute", rows: [
+                DetailRow("Peak", "\(Int((history.values.max() ?? percent).rounded()))%"),
+                DetailRow("Average", "\(Int(Self.mean(history.values).rounded()))%"),
             ])]
         )
     }
