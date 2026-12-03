@@ -68,9 +68,10 @@ SDK). Full Xcode IS installed at `/Applications/Xcode.app`, so the `Makefile` ex
 does the same. Plain `swift build`/`swift test` with CLT fail. CI (GitHub macOS runners) has Xcode
 selected, so it runs `swift build`/`swift test` directly.
 
-**Headless UI check:** `swift run OSProbe --snapshot DIR` (with DEVELOPER_DIR set) renders every
-module's detail popover, light + dark, to PNGs from live readings. No menu bar needed. Footer buttons
-show as yellow placeholder boxes (ImageRenderer can't draw AppKit-backed controls), which is expected.
+**Headless UI check:** `swift run OSProbe --snapshot DIR` (with DEVELOPER_DIR set) renders the
+menu-bar icon strip and every module's dropdown, light + dark, to PNGs from live readings (with
+detail-only content such as top processes switched on). No menu bar needed. LOOK at these after any
+UI change.
 
 ## Release (signed + notarized, automatic)
 
@@ -91,11 +92,12 @@ Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring 
 - `OpenStatKit` — shared contract + infra: `MenuBarModule` protocol (`sample() -> ModuleDisplay?`,
   called off-main), `SamplingScheduler` (background `DispatchSourceTimer` per module),
   `MenuBarController` (owns one `NSStatusItem` per module, applies displays on the main thread;
-  left-click = SwiftUI detail popover, right-click = menu; runtime show/hide via `setEnabled`),
+  left-click = SwiftUI dropdown, right-click = menu; runtime show/hide via `setEnabled`),
+  `StatusIcon` (the icon-width menu-bar glyph: SF Symbol + level bar, template image),
   `ModuleState` (observable latest display per module), `DetailViews`/`SettingsView` (SwiftUI),
-  `DetailSnapshot` (offscreen popover PNGs),
-  `GraphRenderer` (sparklines), `SampleHistory`, `Log`.
-- `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` — one library
+  `ProcessSampler` (per-process CPU time + physical footprint for "Top processes"),
+  `DetailSnapshot` (offscreen PNGs), `SampleHistory`, `Log`.
+- `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` / `DiskModule` — one library
   target per metric; each implements a real syscall reader behind a **pure, unit-tested math seam**.
 - `SensorKitC` — C bridge exposing the private IOHID + AppleSMC temperature symbols to Swift
   (undeclared in public SDK headers); all CF/IOKit lifetimes are released inside the `.c`.
@@ -108,6 +110,18 @@ Detailed API/technique references live in `docs/` (`metrics-apis.md`, `sensors-g
 **Key constraint:** temperature/GPU reads use private IOKit/SMC/IOHID APIs → the app is **not
 sandboxed** and can't ship on the Mac App Store (Developer-ID-notarized + Homebrew cask instead).
 None of the five metrics need root.
+
+## UI rules (user decisions, 2026-12-02)
+
+- **Menu bar:** every item is ONE icon wide (`StatusIcon`). No text, no sparklines in the bar; the
+  value goes in the tooltip and the dropdown.
+- **Dropdowns:** compact (272 pt wide, aim under ~320 pt tall — must fit a laptop screen). Modules
+  describe content only: a stacked `BarSegment` bar for shares of a whole (CPU, memory), meter rows
+  (`DetailRow.fraction`) for levels (temps, volumes), plain rows for lists. Summarize; never dump
+  raw data (e.g. one row per temperature device, not per sensor).
+- **Top processes** (CPU, Memory): scanned only while the dropdown is open
+  (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
+  user's processes are readable without root.
 
 ## Conventions & Patterns
 
