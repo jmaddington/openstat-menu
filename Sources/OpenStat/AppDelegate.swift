@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.register(MemoryModule())
         controller.register(NetworkModule())
         controller.register(DiskModule())
+        controller.updates = Updater.shared.start()
         controller.start()
         Log.general.info("OpenStat launched [OS-BOOT01]")
     }

@@ -26,6 +26,16 @@
     <true/>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
+    <!-- AIDEV-NOTE: OS-UPDATE; Sparkle auto-update. Feed = appcast.xml on the latest GitHub Release
+         (scripts/make-appcast.sh); updates must verify against SUPublicEDKey. See CLAUDE.md. -->
+    <key>SUFeedURL</key>
+    <string>https://github.com/jmaddington/openstat-menu/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>hENYwB1f9ILKONDvc50870/OW1lGVWJZ2jKbQP2uMKU=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright (c) 2026 OpenStat contributors.</string>
 </dict>

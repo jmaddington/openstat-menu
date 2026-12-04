@@ -14,6 +14,8 @@ struct SettingsView: View {
     let entries: [Entry]
     let isEnabled: (String) -> Bool
     let setEnabled: (String, Bool) -> Void
+    /// Nil when this copy can't update itself (e.g. `swift run`); the Updates section is then hidden.
+    var updates: UpdateModel?
 
     @State private var enabled: [String: Bool] = [:]
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
@@ -33,6 +35,9 @@ struct SettingsView: View {
                         // Re-read: registration fails outside a signed .app bundle (e.g. swift run).
                         launchAtLogin = LaunchAtLogin.isEnabled
                     }
+            }
+            if let updates {
+                UpdatesSection(updates: updates)
             }
         }
         .formStyle(.grouped)
@@ -56,5 +61,23 @@ struct SettingsView: View {
                 setEnabled(id, newValue)
             }
         )
+    }
+}
+
+/// Settings > Updates: the two automatic toggles, the running version and a manual check.
+private struct UpdatesSection: View {
+    @ObservedObject var updates: UpdateModel
+
+    var body: some View {
+        Section("Updates") {
+            Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
+            Toggle("Download and install updates automatically", isOn: $updates.automaticallyInstalls)
+                .disabled(!updates.automaticallyChecks)
+            HStack {
+                Text("Version \(updates.version)").foregroundStyle(.secondary)
+                Spacer()
+                Button("Check Now") { updates.check() }.disabled(!updates.canCheck)
+            }
+        }
     }
 }
