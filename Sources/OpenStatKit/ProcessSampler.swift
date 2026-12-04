@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import HelperShared
 
 /// Cumulative per-process counters at one instant.
 public struct ProcessUsage: Equatable {
@@ -17,35 +18,19 @@ public struct ProcessUsage: Equatable {
 /// Per-process CPU and memory for the "Top processes" lists.
 ///
 /// AIDEV-NOTE: OS-PROC; unprivileged `proc_pid_rusage` only succeeds for the CURRENT USER's
-/// processes (~70% of pids on the dev box) — root-owned ones (WindowServer, kernel_task, …) are
-/// invisible without a privileged helper, which v1 deliberately has none of. A full scan is ~5 ms
+/// processes (~70% of pids on the dev box) — root-owned ones (WindowServer, kernel_task, …) need
+/// the optional privileged helper (PrivilegedHelper / OpenStatHelper), off unless the user opts in. A full scan is ~5 ms
 /// for ~1000 pids, so callers scan only while their dropdown is open (detailVisibilityChanged).
 public enum ProcessSampler {
 
     // MARK: - Syscalls
 
-    /// Snapshot every readable process. Unreadable pids (other users', exited mid-scan) are skipped.
+    /// Snapshot every readable process: the current user's, plus everyone's when the optional
+    /// privileged helper is on (its answer wins where both have a pid).
     public static func snapshot() -> [pid_t: ProcessUsage] {
-        let estimate = proc_listallpids(nil, 0)
-        guard estimate > 0 else { return [:] }
-        var pids = [pid_t](repeating: 0, count: Int(estimate) + 64)   // headroom for new processes
-        let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.stride)))
-        guard count > 0 else { return [:] }
-
         var result: [pid_t: ProcessUsage] = [:]
-        result.reserveCapacity(count)
-        for pid in pids.prefix(count) where pid > 0 {
-            var info = rusage_info_v4()
-            let rc = withUnsafeMutablePointer(to: &info) {
-                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-                    proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
-                }
-            }
-            guard rc == 0 else { continue }
-            result[pid] = ProcessUsage(
-                cpuTimeNs: machToNanos(info.ri_user_time &+ info.ri_system_time),
-                footprintBytes: info.ri_phys_footprint
-            )
+        for p in ProcessScan.all() + (PrivilegedHelper.shared.snapshot() ?? []) {
+            result[p.pid] = ProcessUsage(cpuTimeNs: p.cpuTimeNs, footprintBytes: p.footprintBytes)
         }
         return result
     }
@@ -60,7 +45,7 @@ public enum ProcessSampler {
         }
         var short = [CChar](repeating: 0, count: 64)
         if proc_name(pid, &short, UInt32(short.count)) > 0 { return String(cString: short) }
-        return "pid \(pid)"
+        return pid == 0 ? "kernel_task" : "pid \(pid)"
     }
 
     /// File to take the process's icon from: the outermost enclosing `.app` (so "Foo Helper
@@ -76,18 +61,6 @@ public enum ProcessSampler {
     public static func bundlePath(forExecutable path: String) -> String {
         guard let range = path.range(of: ".app/") else { return path }
         return String(path[..<range.lowerBound]) + ".app"
-    }
-
-    /// rusage CPU times are in Mach absolute-time units (125/3 ns on Apple Silicon), not ns.
-    private static let timebase: mach_timebase_info_data_t = {
-        var tb = mach_timebase_info_data_t()
-        mach_timebase_info(&tb)
-        return tb.denom == 0 ? mach_timebase_info_data_t(numer: 1, denom: 1) : tb
-    }()
-
-    private static func machToNanos(_ ticks: UInt64) -> UInt64 {
-        let (hi, lo) = ticks.multipliedFullWidth(by: UInt64(timebase.numer))
-        return UInt64(timebase.denom).dividingFullWidth((hi % UInt64(timebase.denom), lo)).quotient
     }
 
     // MARK: - Pure ranking (unit-tested)

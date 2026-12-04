@@ -21,6 +21,14 @@ if [ -d "$SP" ]; then
     codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} "$APP/Contents/Frameworks/Sparkle.framework"
 fi
 
+# AIDEV-NOTE: OS-HELPER; the helper gets its own identifier: the app only connects to code signed as
+# com.openstat.app.helper by our team (HelperShared.requirement), and the helper checks the app likewise.
+HELPER="$APP/Contents/MacOS/OpenStatHelper"
+if [ -f "$HELPER" ]; then
+    TS=(); [ "$SIGN_ID" != "-" ] && TS=(--timestamp)
+    codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} -i com.openstat.app.helper "$HELPER"
+fi
+
 if [ "$SIGN_ID" = "-" ]; then
     codesign --force --sign - "$APP"
     echo "Ad-hoc signed (local testing only, not distributable)."
