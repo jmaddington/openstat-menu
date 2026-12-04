@@ -48,10 +48,14 @@ public struct ModuleDisplay {
 public struct DetailSection: Equatable {
     public var title: String?
     public var bar: [BarSegment]
+    /// A strip of small vertical meters (e.g. one per CPU core), drawn above the rows.
+    public var cells: [MeterCell]
     public var rows: [DetailRow]
-    public init(title: String? = nil, bar: [BarSegment] = [], rows: [DetailRow] = []) {
+    public init(title: String? = nil, bar: [BarSegment] = [], cells: [MeterCell] = [],
+                rows: [DetailRow] = []) {
         self.title = title
         self.bar = bar
+        self.cells = cells
         self.rows = rows
     }
 }
@@ -71,6 +75,17 @@ public struct BarSegment: Equatable {
     }
 }
 
+/// One small vertical meter in a section's `cells` strip.
+public struct MeterCell: Equatable {
+    /// Fill, 0...1.
+    public var fraction: Double
+    public var color: NSColor
+    public init(fraction: Double, color: NSColor) {
+        self.fraction = fraction
+        self.color = color
+    }
+}
+
 /// One label/value line. `fraction` (0...1) adds a thin meter under the line, tinted with `color`;
 /// without a fraction, `color` tints a leading dot (nil → no dot).
 public struct DetailRow: Equatable {
@@ -78,21 +93,45 @@ public struct DetailRow: Equatable {
     public var value: String
     public var color: NSColor?
     public var fraction: Double?
-    public init(_ label: String, _ value: String, color: NSColor? = nil, fraction: Double? = nil) {
+    /// File whose Finder icon leads the row (an app bundle or executable, for process lists). The
+    /// view resolves it on the main thread, so modules stay free of AppKit image work.
+    public var iconPath: String?
+    public init(_ label: String, _ value: String, color: NSColor? = nil, fraction: Double? = nil,
+                iconPath: String? = nil) {
         self.label = label
         self.value = value
         self.color = color
         self.fraction = fraction
+        self.iconPath = iconPath
     }
 }
 
 /// Recent history for the dropdown's graph (and, via its newest value, the menu-bar level bar).
-public struct GraphSpec {
+public struct GraphSpec: Equatable {
+    public enum Style: Equatable {
+        /// One series as a filled line.
+        case area
+        /// Two series as bars stacked on each other (values + secondary share the 0...1 scale).
+        case stacked
+        /// Two series as bars growing up (values) and down (secondary) from a centre line.
+        case mirrored
+    }
     /// Normalized samples in 0...1, oldest → newest.
     public var values: [Double]
     public var color: NSColor
-    public init(values: [Double], color: NSColor) {
+    /// Second series for `.stacked` / `.mirrored`; same length and scale as `values`.
+    public var secondary: [Double]
+    public var secondaryColor: NSColor
+    public var style: Style
+    /// Dot/label/value entries shown under the graph (fractions are ignored).
+    public var legend: [BarSegment]
+    public init(values: [Double], color: NSColor, secondary: [Double] = [],
+                secondaryColor: NSColor = .systemPink, style: Style = .area, legend: [BarSegment] = []) {
         self.values = values
         self.color = color
+        self.secondary = secondary
+        self.secondaryColor = secondaryColor
+        self.style = style
+        self.legend = legend
     }
 }
