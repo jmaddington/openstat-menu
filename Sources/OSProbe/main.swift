@@ -6,12 +6,13 @@ import MemoryModule
 import NetworkModule
 import SensorsModule
 import DiskModule
+import SoundModule
 
 // AIDEV-NOTE: OS-PROBE; end-to-end smoke test. Exercises each real reader on THIS machine without
 // any GUI/NSStatusItem, so it doesn't touch the menu bar. Delta-based readers (CPU, Network) need
 // two ticks, so we sample once to seed the baseline, wait, then sample again and print the title.
 let modules: [MenuBarModule] = [
-    CPUModule(), GPUModule(), SensorsModule(), MemoryModule(), NetworkModule(), DiskModule(),
+    CPUModule(), GPUModule(), SensorsModule(), MemoryModule(), NetworkModule(), DiskModule(), SoundModule(),
 ]
 
 // `--snapshot DIR` also renders the menu-bar strip and each module's dropdown (light + dark) to
