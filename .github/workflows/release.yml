@@ -34,6 +34,21 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
 
+      # AIDEV-NOTE: BUILD is the run number and Sparkle compares it. Renaming/recreating this workflow
+      # resets the counter, and installed copies would never see a newer build. Refuse to publish a
+      # build that isn't higher than the live one. (gh, not curl: works while the repo is private.)
+      - name: Build number must increase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          LIVE=$(gh release download --pattern appcast.xml --output - 2>/dev/null \
+            | grep -o '<sparkle:version>[0-9]*' | head -1 | grep -o '[0-9]*$' || true)
+          echo "live build: ${LIVE:-none}, this build: $BUILD"
+          [[ -z "$LIVE" || "$BUILD" -gt "$LIVE" ]] || {
+            echo "::error title=Build number not higher::Live appcast has build $LIVE; this run is $BUILD. Installed copies would ignore it."
+            exit 1; }
+
       - name: Toolchain
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
@@ -113,6 +128,16 @@ jobs:
           codesign --verify --deep --strict --verbose=2 build/OpenStat.app
           xcrun stapler validate "build/dist/OpenStat-$VERSION.dmg"
           spctl --assess --type open --context context:primary-signature -v "build/dist/OpenStat-$VERSION.dmg"
+
+      # AIDEV-NOTE: appcast.xml rides along with the release; the app's SUFeedURL reads it via
+      # releases/latest. Runs after stapling (the EdDSA signature covers the final DMG). The build
+      # number comes from the app itself, so the feed can't disagree with what was built.
+      - name: Sparkle appcast
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          BUILD="$(plutil -extract CFBundleVersion raw build/OpenStat.app/Contents/Info.plist)" \
+            scripts/make-appcast.sh "build/dist/OpenStat-$VERSION.dmg"
 
       - name: Clean up keychain and notary key
         if: always()
