@@ -157,6 +157,9 @@ None of the five metrics need root.
 - **Reference (2026-12-04):** user benchmarks against iStat Menus' dropdowns for information
   density. Match the usefulness, not the look. Nothing may call outside services (no public-IP
   lookup); the one exception is the update check against GitHub Releases (user request, 2026-12-04).
+- **Health (2026-12-04):** Disk shows one "Drive health" card per NVMe drive from the SMART log
+  (`SensorKitC/NVMeHealth.c`, no root): verdict, life remaining, temperature, written, powered on.
+  CPU shows macOS's thermal pressure; the OS exposes no processor wear figure.
 - **Top processes** (CPU, Memory): scanned only while the dropdown is open
   (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
   user's processes are readable without root.
