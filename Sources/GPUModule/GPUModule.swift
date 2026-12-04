@@ -16,7 +16,7 @@ public final class GPUModule: MenuBarModule {
     public let symbolName = "square.stack.3d.up"
     public let sampleInterval: TimeInterval = 2
 
-    private var history = SampleHistory(capacity: 30)
+    private var history = SampleHistory(capacity: 60)
 
     /// Guards the "no GPU utilization on this hardware" log so it fires once, not every tick.
     private var loggedNoUtilization = false
@@ -38,7 +38,7 @@ public final class GPUModule: MenuBarModule {
         return ModuleDisplay(
             title: title,
             graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple),
-            details: [DetailSection(title: "Last minute", rows: [
+            details: [DetailSection(title: "Last 2 minutes", rows: [
                 DetailRow("Peak", "\(Int((history.values.max() ?? percent).rounded()))%"),
                 DetailRow("Average", "\(Int(Self.mean(history.values).rounded()))%"),
             ])]
