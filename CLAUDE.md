@@ -130,7 +130,7 @@ Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring 
   `ModuleState` (observable latest display per module), `DetailViews`/`SettingsView` (SwiftUI),
   `ProcessSampler` (per-process CPU time + physical footprint for "Top processes"),
   `DetailSnapshot` (offscreen PNGs), `SampleHistory`, `Log`.
-- `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` / `DiskModule` — one library
+- `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` / `DiskModule` / `SoundModule` — one library
   target per metric; each implements a real syscall reader behind a **pure, unit-tested math seam**.
 - `SensorKitC` — C bridge exposing the private IOHID + AppleSMC temperature symbols to Swift
   (undeclared in public SDK headers); all CF/IOKit lifetimes are released inside the `.c`.
@@ -160,6 +160,9 @@ None of the five metrics need root.
 - **Health (2026-12-04):** Disk shows one "Drive health" card per NVMe drive from the SMART log
   (`SensorKitC/NVMeHealth.c`, no root): verdict, life remaining, temperature, written, powered on.
   CPU shows macOS's thermal pressure; the OS exposes no processor wear figure.
+- **Clickable rows (2026-12-04):** `DetailRow.actionID` makes a row a button; the click goes to
+  `MenuBarModule.perform(action:)` on the main thread and the module is re-sampled at once.
+  `DetailRow.selected` draws the checkmark. Sound (output/input quick select) is the first user.
 - **Top processes** (CPU, Memory): scanned only while the dropdown is open
   (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
   user's processes are readable without root.

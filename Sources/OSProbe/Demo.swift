@@ -108,10 +108,25 @@ enum Demo {
                     DetailRow("Written", "21 TB"),
                     DetailRow("Powered on", "212 days")])])
 
+        let sound = ModuleDisplay(
+            title: "45%", level: 0.45,
+            details: [
+                DetailSection(rows: [DetailRow("Volume", "45%", color: .systemBlue, fraction: 0.45)]),
+                DetailSection(title: "Output", rows: [
+                    DetailRow("AirPods Pro", "Bluetooth", selected: false, actionID: "output:1"),
+                    DetailRow("MacBook Pro Speakers", "Built-in", selected: true, actionID: "output:2"),
+                    DetailRow("Studio Display Speakers", "USB", selected: false, actionID: "output:3")]),
+                DetailSection(title: "Input", rows: [
+                    DetailRow("AirPods Pro", "Bluetooth", selected: false, actionID: "input:1"),
+                    DetailRow("MacBook Pro Microphone", "Built-in", selected: true, actionID: "input:4"),
+                    DetailRow("Studio Display Microphone", "USB", selected: false, actionID: "input:5")]),
+            ])
+
         let all: [(String, String, String, ModuleDisplay)] = [
             ("cpu", "CPU", "cpu", cpu), ("gpu", "GPU", "square.stack.3d.up", gpu),
             ("sensors", "Temperature", "thermometer.medium", sensors), ("memory", "Memory", "memorychip", memory),
             ("network", "Network", "arrow.up.arrow.down", network), ("disk", "Disk", "internaldrive", disk),
+            ("sound", "Sound", "speaker.wave.2", sound),
         ]
         return all.map { id, name, symbol, display in
             let state = ModuleState(id: id, displayName: name, symbolName: symbol)

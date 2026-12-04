@@ -17,7 +17,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "OpenStat",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule",
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule", "SoundModule",
                            .product(name: "Sparkle", package: "Sparkle")],
             swiftSettings: [.swiftLanguageMode(.v5)],
             // Sparkle.framework is embedded in Contents/Frameworks by scripts/bundle.sh.
@@ -27,7 +27,17 @@ let package = Package(
         // host hardware (no GUI / NSStatusItem) and prints titles. `swift run OSProbe`.
         .executableTarget(
             name: "OSProbe",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule"],
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule", "SoundModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "SoundModule",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "SoundModuleTests",
+            dependencies: ["SoundModule", "OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
