@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit
 import OpenStatKit
 
 /// One mounted volume's capacity, in bytes.
@@ -15,24 +16,67 @@ struct VolumeInfo: Equatable {
     }
 }
 
+/// Cumulative bytes read and written across all drives.
+struct DiskCounters: Equatable {
+    var readBytes: UInt64
+    var writeBytes: UInt64
+}
+
 /// Disk space module: free/used space on every attached, user-visible volume (internal, external,
 /// disk images, network shares). The menu-bar level and headline track the boot volume.
 ///
-/// AIDEV-NOTE: OS-DISK; space only — read/write throughput (IOBlockStorageDriver statistics) is a
-/// separate follow-up. Uses Foundation volume resource values: no root, no entitlement, cheap, but
-/// space changes slowly so we sample every 30 s.
+/// AIDEV-NOTE: OS-DISK; two cadences in one module: read/write throughput (summed over every
+/// IOBlockStorageDriver) every 2 s tick, volume space (Foundation resource values) refreshed every
+/// 30 s because it changes slowly. No root, no entitlement.
 public final class DiskModule: MenuBarModule {
     public let id = "disk"
     public let displayName = "Disk"
     public let symbolName = "internaldrive"
-    public let sampleInterval: TimeInterval = 30
+    public let sampleInterval: TimeInterval = 2
+
+    private static let volumeRefreshSeconds: Double = 30
+    /// Minimum graph scale (1 MB/s per direction) so idle trickle doesn't fill the graph.
+    private static let graphFloorBytesPerSec: Double = 1_000_000
 
     private var loggedNoVolumes = false
+    private var volumes: [VolumeInfo] = []
+    private var volumesReadAt: DispatchTime?
+    private var previousIO: (at: DispatchTime, counters: DiskCounters)?
+    private var readHistory = SampleHistory(capacity: 60)
+    private var writeHistory = SampleHistory(capacity: 60)
 
     public init() {}
 
     public func sample() -> ModuleDisplay? {
-        let volumes = Self.sorted(Self.readVolumes())
+        let now = DispatchTime.now()
+        if volumesReadAt.map({ Double(now.uptimeNanoseconds &- $0.uptimeNanoseconds) / 1e9 >= Self.volumeRefreshSeconds }) ?? true {
+            volumes = Self.sorted(Self.readVolumes())
+            volumesReadAt = now
+            Log.modules.debug("DiskModule volumes=\(self.volumes.count, privacy: .public) [OS-DSK02]")
+        }
+
+        // Throughput needs two readings; the first only sets the baseline (graph appears a tick later).
+        var graph: GraphSpec?
+        if let counters = Self.readCounters() {
+            if let previous = previousIO,
+               let rates = Self.ioRates(previous: previous.counters, current: counters,
+                                        interval: Double(now.uptimeNanoseconds &- previous.at.uptimeNanoseconds) / 1e9) {
+                readHistory.push(rates.read)
+                writeHistory.push(rates.write)
+                let scale = max(readHistory.values.max() ?? 0, writeHistory.values.max() ?? 0,
+                                Self.graphFloorBytesPerSec)
+                graph = GraphSpec(
+                    values: readHistory.normalized(max: scale), color: .systemTeal,
+                    secondary: writeHistory.normalized(max: scale), secondaryColor: .systemPurple,
+                    style: .mirrored,
+                    legend: [
+                        BarSegment("Read", Self.formatRate(rates.read), fraction: 0, color: .systemTeal),
+                        BarSegment("Write", Self.formatRate(rates.write), fraction: 0, color: .systemPurple),
+                    ])
+            }
+            previousIO = (now, counters)
+        }
+
         guard let headline = volumes.first(where: \.isBoot) ?? volumes.first else {
             if !loggedNoVolumes {
                 loggedNoVolumes = true
@@ -40,9 +84,9 @@ public final class DiskModule: MenuBarModule {
             }
             return nil
         }
-        Log.modules.debug("DiskModule volumes=\(volumes.count, privacy: .public) bootUsed=\(headline.usedFraction, format: .fixed(precision: 3)) [OS-DSK02]")
         return ModuleDisplay(
             title: "\(Self.format(headline.availableBytes)) free",
+            graph: graph,
             level: headline.usedFraction,
             details: Self.detailSections(volumes)
         )
@@ -83,7 +127,47 @@ public final class DiskModule: MenuBarModule {
         return String(format: "%.0f KB", b / 1e3)
     }
 
-    // MARK: - System reader
+    /// Read/write bytes per second between two cumulative readings `interval` seconds apart.
+    ///
+    /// AIDEV-NOTE: OS-DISK-IO; the counters are a SUM over drives, so unplugging one makes the sum
+    /// drop: wrapping subtraction then yields ~2^64, which the ceiling (100 GB/s, far above any
+    /// drive) turns into 0 for that tick instead of a giant spike. nil when `interval <= 0`.
+    static func ioRates(previous: DiskCounters, current: DiskCounters, interval: TimeInterval,
+                        maxBytesPerSec: Double = 100e9) -> (read: Double, write: Double)? {
+        guard interval > 0 else { return nil }
+        func rate(_ prev: UInt64, _ cur: UInt64) -> Double {
+            let r = Double(cur &- prev) / interval
+            return r > maxBytesPerSec ? 0 : r
+        }
+        return (rate(previous.readBytes, current.readBytes), rate(previous.writeBytes, current.writeBytes))
+    }
+
+    static func formatRate(_ bytesPerSec: Double) -> String {
+        "\(format(Int64(max(0, min(bytesPerSec, 9e18)))))/s"
+    }
+
+    // MARK: - System readers
+
+    /// Cumulative bytes read/written, summed over every block storage driver (internal + external
+    /// drives, disk images). nil if IOKit can't be queried.
+    private static func readCounters() -> DiskCounters? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"),
+                                           &iterator) == KERN_SUCCESS else {
+            Log.modules.error("DiskModule IOBlockStorageDriver lookup failed [OS-DSK03]")
+            return nil
+        }
+        defer { IOObjectRelease(iterator) }
+        var total = DiskCounters(readBytes: 0, writeBytes: 0)
+        while case let drive = IOIteratorNext(iterator), drive != 0 {
+            defer { IOObjectRelease(drive) }
+            guard let stats = IORegistryEntryCreateCFProperty(drive, "Statistics" as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? [String: Any] else { continue }
+            total.readBytes &+= (stats["Bytes (Read)"] as? NSNumber)?.uint64Value ?? 0
+            total.writeBytes &+= (stats["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0
+        }
+        return total
+    }
 
     /// Every user-visible mounted volume that reports a capacity. Hidden system volumes (Preboot,
     /// VM, the read-only system snapshot, …) are skipped by `.skipHiddenVolumes`.
