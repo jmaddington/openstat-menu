@@ -51,7 +51,7 @@ let package = Package(
         ),
         .target(
             name: "DiskModule",
-            dependencies: ["OpenStatKit"],
+            dependencies: ["OpenStatKit", "SensorKitC"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(

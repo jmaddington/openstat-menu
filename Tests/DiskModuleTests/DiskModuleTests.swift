@@ -74,4 +74,50 @@ final class DiskModuleTests: XCTestCase {
         XCTAssertEqual(DiskModule.formatRate(15_000_000), "15 MB/s")
         XCTAssertEqual(DiskModule.formatRate(0), "0 KB/s")
     }
+
+    // MARK: Drive health
+
+    private func health(warning: UInt8 = 0, spare: UInt8 = 100, used: UInt8 = 16, errors: UInt64 = 0) -> DriveHealth {
+        DiskModule.decodeHealth(name: "APPLE SSD", criticalWarning: warning, kelvin: 306, spare: spare,
+                                spareThreshold: 99, percentUsed: used, dataUnitsWritten: 2_000_000,
+                                powerOnHours: 8_958, mediaErrors: errors)
+    }
+
+    func testDecodeHealthConvertsUnits() {
+        let h = health()
+        XCTAssertEqual(h.celsius, 32.85, accuracy: 0.001)
+        XCTAssertEqual(h.bytesWritten, 1.024e12)   // 2,000,000 units x 512,000 bytes
+        XCTAssertEqual(h.lifeRemaining, 0.84, accuracy: 0.0001)
+        XCTAssertFalse(h.hasWarning)
+    }
+
+    func testLifeRemainingNeverNegative() {
+        XCTAssertEqual(health(used: 130).lifeRemaining, 0)
+    }
+
+    func testHealthyDriveRows() {
+        let rows = DiskModule.healthSections([health()])[0].rows
+        XCTAssertEqual(rows.map(\.label), ["Health", "Life remaining", "Temperature", "Written", "Powered on"])
+        XCTAssertEqual(rows.map(\.value), ["Good", "84%", "33°", "1.0 TB", "1.0 years"])
+        XCTAssertEqual(rows[1].fraction, 0.84)
+    }
+
+    func testVerdictTurnsBad() {
+        func verdict(_ h: DriveHealth) -> String { DiskModule.healthSections([h])[0].rows[0].value }
+        XCTAssertEqual(verdict(health(warning: 4)), "Failing")
+        XCTAssertEqual(verdict(health(spare: 90)), "Failing")      // below the drive's 99% threshold
+        XCTAssertEqual(verdict(health(errors: 3)), "Failing")
+        XCTAssertEqual(verdict(health(used: 95)), "Worn")
+        XCTAssertEqual(DiskModule.healthSections([health(errors: 3)])[0].rows[1].label, "Media errors")
+    }
+
+    func testNoDrivesNoSection() {
+        XCTAssertTrue(DiskModule.healthSections([]).isEmpty)
+    }
+
+    func testFormatHours() {
+        XCTAssertEqual(DiskModule.formatHours(37), "37 h")
+        XCTAssertEqual(DiskModule.formatHours(240), "10 days")
+        XCTAssertEqual(DiskModule.formatHours(17_520), "2.0 years")
+    }
 }
