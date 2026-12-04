@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Settings window content: per-module show/hide (applied live) and Launch at Login.
@@ -17,6 +18,7 @@ struct SettingsView: View {
     /// Nil when this copy can't update itself (e.g. `swift run`); the Updates section is then hidden.
     var updates: UpdateModel?
 
+    @ObservedObject private var helper = PrivilegedHelper.shared
     @State private var enabled: [String: Bool] = [:]
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
 
@@ -36,6 +38,9 @@ struct SettingsView: View {
                         launchAtLogin = LaunchAtLogin.isEnabled
                     }
             }
+            if helper.state != .unavailable {
+                HelperSection(helper: helper)
+            }
             if let updates {
                 UpdatesSection(updates: updates)
             }
@@ -46,6 +51,11 @@ struct SettingsView: View {
         .onAppear {
             enabled = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, isEnabled($0.id)) })
             launchAtLogin = LaunchAtLogin.isEnabled
+            helper.refresh()
+        }
+        // Coming back from System Settings after approving (or not): show the new status.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            helper.refresh()
         }
     }
 
@@ -78,6 +88,39 @@ private struct UpdatesSection: View {
                 Spacer()
                 Button("Check Now") { updates.check() }.disabled(!updates.canCheck)
             }
+        }
+    }
+}
+
+/// Settings > System access: the opt-in administrator helper.
+private struct HelperSection: View {
+    @ObservedObject var helper: PrivilegedHelper
+
+    var body: some View {
+        Section("System access") {
+            Toggle("Show all processes", isOn: Binding(
+                get: { helper.state != .off },
+                set: { helper.setEnabled($0) }
+            ))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(caption).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if helper.state == .needsApproval {
+                    Button("Open Login Items Settings") { helper.openLoginItems() }
+                }
+            }
+        }
+    }
+
+    private var caption: String {
+        if let error = helper.lastError { return "Couldn't change the helper: \(error)" }
+        switch helper.state {
+        case .needsApproval:
+            return "Waiting for your approval: allow OpenStat under \u{201C}Allow in the Background\u{201D} in System Settings > General > Login Items."
+        case .on:
+            return "A helper running as administrator lets the CPU and Memory lists include system processes. It only reads usage figures, and only for OpenStat."
+        default:
+            return "Without this, the CPU and Memory lists show only your own processes. Turning it on installs a small helper that runs as administrator; macOS will ask you to approve it."
         }
     }
 }
