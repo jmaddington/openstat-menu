@@ -52,6 +52,8 @@ compact dropdown; right-click for Settings, Launch at Login and Quit.
 
 - **Stays on your Mac.** Nothing OpenStat reads leaves the machine. Its only network request is a
   daily check for a new version on GitHub, which you can turn off in Settings.
+- **Administrator access is optional.** Everything works without it. If you want the process lists to
+  include system processes, turn on the helper in Settings; it only reads usage figures.
 - **Updates itself.** New releases install through Sparkle, and every update is signature-checked.
 - **No admin password.** No helper tool, no root. Process lists therefore show your own apps, not
   system daemons.

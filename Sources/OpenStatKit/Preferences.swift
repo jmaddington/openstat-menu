@@ -25,4 +25,10 @@ public final class Preferences {
     public func setEnabled(_ enabled: Bool, for moduleID: String) {
         defaults.set(enabled, forKey: enabledKey(moduleID))
     }
+
+    /// True once the first-run question about the administrator helper has been asked.
+    public var helperPrompted: Bool {
+        get { defaults.bool(forKey: "helper.prompted") }
+        set { defaults.set(newValue, forKey: "helper.prompted") }
+    }
 }

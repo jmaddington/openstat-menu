@@ -118,6 +118,23 @@ the owner's processes and IP address).
   (macOS shows a keychain prompt for `sign_update`; only the user may answer it).
 - Copies without Sparkle (v0.2.0 and earlier) must install the first Sparkle release by hand.
 
+## Optional administrator helper (user request 2026-12-04)
+
+- Opt-in root helper so CPU/Memory "Top processes" include system processes. Off by default; asked
+  once on first launch (`AppDelegate.offerHelperOnce`) and switchable in Settings > System access.
+- Pieces: `HelperShared` (Foundation-only: XPC protocol, `ProcessScan`, `ProcessWire` format, the
+  code-signing requirement), `OpenStatHelper` (the launchd daemon; exits 10 s after the last
+  connection closes), `OpenStatKit/PrivilegedHelper` (SMAppService register/unregister + the query).
+  `ProcessSampler.snapshot()` merges the helper's answer when it is on.
+- **Security rules:** the helper's methods take no input and return read-only counters; never add
+  one that takes a path, a pid to act on, or a command. Both ends pin the peer's signature
+  (identifier + team `9922U2YSY3`), so it only works in Developer-ID-signed builds, not ad-hoc ones.
+  If the bundle ID changes (bead of8), change `HelperShared`, the daemon plist and `sign.sh` together.
+- Bundle layout: `Contents/MacOS/OpenStatHelper` + `Contents/Library/LaunchDaemons/com.openstat.app.helper.plist`
+  (`bundle.sh`); `sign.sh` signs the helper with its own identifier before the app.
+- Test by hand: `scripts/bundle.sh "<Developer ID identity>"`, open the app, choose Install Helper,
+  approve under System Settings > General > Login Items; WindowServer/kernel_task should then appear.
+
 ## Architecture Overview
 
 Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring exelban/stats.
@@ -142,7 +159,7 @@ Detailed API/technique references live in `docs/` (`metrics-apis.md`, `sensors-g
 
 **Key constraint:** temperature/GPU reads use private IOKit/SMC/IOHID APIs → the app is **not
 sandboxed** and can't ship on the Mac App Store (Developer-ID-notarized + Homebrew cask instead).
-None of the five metrics need root.
+None of the metrics need root; the optional helper only widens the process lists.
 
 ## UI rules (user decisions, 2026-12-02)
 

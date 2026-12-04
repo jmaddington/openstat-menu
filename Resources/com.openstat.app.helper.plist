@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- AIDEV-NOTE: OS-HELPER; LaunchDaemon for the optional root helper. Copied to
+         Contents/Library/LaunchDaemons by scripts/bundle.sh and registered by SMAppService only when
+         the user opts in. On demand: launchd starts it when the app connects to the Mach service. -->
+    <key>Label</key>
+    <string>com.openstat.app.helper</string>
+    <key>BundleProgram</key>
+    <string>Contents/MacOS/OpenStatHelper</string>
+    <key>MachServices</key>
+    <dict>
+        <key>com.openstat.app.helper</key>
+        <true/>
+    </dict>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>com.openstat.app</string>
+    </array>
+</dict>
+</plist>
