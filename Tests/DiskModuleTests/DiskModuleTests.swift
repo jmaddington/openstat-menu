@@ -49,4 +49,29 @@ final class DiskModuleTests: XCTestCase {
         XCTAssertEqual(DiskModule.fullnessColor(0.80), .systemOrange)
         XCTAssertEqual(DiskModule.fullnessColor(0.90), .systemRed)
     }
+
+    func testIORatesDivideDeltaByInterval() {
+        let rates = DiskModule.ioRates(previous: DiskCounters(readBytes: 1_000, writeBytes: 5_000),
+                                       current: DiskCounters(readBytes: 5_000, writeBytes: 5_000), interval: 2)
+        XCTAssertEqual(rates?.read, 2_000)
+        XCTAssertEqual(rates?.write, 0)
+    }
+
+    func testIORatesTreatDroppedSumAsZeroNotASpike() {
+        // A drive was unplugged: the summed counter went DOWN.
+        let rates = DiskModule.ioRates(previous: DiskCounters(readBytes: 9_000_000, writeBytes: 10),
+                                       current: DiskCounters(readBytes: 1_000, writeBytes: 30), interval: 2)
+        XCTAssertEqual(rates?.read, 0)
+        XCTAssertEqual(rates?.write, 10)
+    }
+
+    func testIORatesNilWithoutElapsedTime() {
+        let c = DiskCounters(readBytes: 1, writeBytes: 1)
+        XCTAssertNil(DiskModule.ioRates(previous: c, current: c, interval: 0))
+    }
+
+    func testFormatRate() {
+        XCTAssertEqual(DiskModule.formatRate(15_000_000), "15 MB/s")
+        XCTAssertEqual(DiskModule.formatRate(0), "0 KB/s")
+    }
 }
