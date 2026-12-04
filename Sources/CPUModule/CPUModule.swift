@@ -70,6 +70,7 @@ public final class CPUModule: MenuBarModule {
         details.append(DetailSection(rows: [
             DetailRow("Load average", Self.loadAverage()),
             DetailRow("Uptime", Self.formatUptime(Self.uptimeSeconds())),
+            Self.thermalRow(ProcessInfo.processInfo.thermalState),
         ]))
 
         return ModuleDisplay(
@@ -138,6 +139,18 @@ public final class CPUModule: MenuBarModule {
     }
 
     /// "8d 12h", "3h 5m", "12m".
+    /// macOS's own verdict on heat: from "Normal" up to "Critical", where the system is slowing
+    /// the processor to cool down. The closest thing to processor health the OS reports.
+    static func thermalRow(_ state: ProcessInfo.ThermalState) -> DetailRow {
+        switch state {
+        case .nominal: return DetailRow("Thermal pressure", "Normal", color: .systemGreen)
+        case .fair: return DetailRow("Thermal pressure", "Elevated", color: .systemYellow)
+        case .serious: return DetailRow("Thermal pressure", "High, slowing down", color: .systemOrange)
+        case .critical: return DetailRow("Thermal pressure", "Critical, slowing down", color: .systemRed)
+        @unknown default: return DetailRow("Thermal pressure", "Unknown")
+        }
+    }
+
     static func formatUptime(_ seconds: TimeInterval) -> String {
         let minutes = Int(max(0, seconds)) / 60
         let (d, h, m) = (minutes / 1440, (minutes % 1440) / 60, minutes % 60)

@@ -41,12 +41,12 @@ compact dropdown; right-click for Settings, Launch at Login and Quit.
 
 | | Menu bar shows | Dropdown adds |
 |---|---|---|
-| **CPU** | total load | user/system history, a meter per core (efficiency and performance), top processes, load average, uptime |
+| **CPU** | total load | user/system history, a meter per core (efficiency and performance), top processes, load average, uptime, thermal pressure |
 | **GPU** | utilization | two-minute history, peak and average |
 | **Temperature** | CPU temperature | average and hottest sensor for each part of the machine |
 | **Memory** | share in use | app / wired / compressed split, pressure, swap, top processes by real memory |
 | **Network** | current traffic | upload and download history, interface name, IP address, recent peaks |
-| **Disk** | boot volume fullness | read/write activity, free space on every attached volume |
+| **Disk** | boot volume fullness | read/write activity, free space on every attached volume, SSD health (wear, temperature, data written) |
 
 - **Stays on your Mac.** Nothing OpenStat reads leaves the machine. Its only network request is a
   daily check for a new version on GitHub, which you can turn off in Settings.
