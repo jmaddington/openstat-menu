@@ -64,4 +64,11 @@ final class ProcessSamplerTests: XCTestCase {
         wait(for: [fired], timeout: 2)
         scheduler.cancelAll()
     }
+
+    func testBundlePathUsesOutermostApp() {
+        XCTAssertEqual(ProcessSampler.bundlePath(
+            forExecutable: "/Applications/Foo.app/Contents/Frameworks/Foo Helper (Renderer).app/Contents/MacOS/Foo Helper (Renderer)"),
+            "/Applications/Foo.app")
+        XCTAssertEqual(ProcessSampler.bundlePath(forExecutable: "/usr/libexec/duetexpertd"), "/usr/libexec/duetexpertd")
+    }
 }

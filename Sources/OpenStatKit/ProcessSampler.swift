@@ -63,6 +63,21 @@ public enum ProcessSampler {
         return "pid \(pid)"
     }
 
+    /// File to take the process's icon from: the outermost enclosing `.app` (so "Foo Helper
+    /// (Renderer)" gets Foo's icon), else the executable itself. nil if the process is gone.
+    public static func iconPath(of pid: pid_t) -> String? {
+        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+        return bundlePath(forExecutable: String(cString: path))
+    }
+
+    /// Pure: "/Applications/Foo.app/Contents/Frameworks/Foo Helper.app/Contents/MacOS/Foo Helper"
+    /// → "/Applications/Foo.app"; a path with no `.app` component is returned unchanged.
+    public static func bundlePath(forExecutable path: String) -> String {
+        guard let range = path.range(of: ".app/") else { return path }
+        return String(path[..<range.lowerBound]) + ".app"
+    }
+
     /// rusage CPU times are in Mach absolute-time units (125/3 ns on Apple Silicon), not ns.
     private static let timebase: mach_timebase_info_data_t = {
         var tb = mach_timebase_info_data_t()
