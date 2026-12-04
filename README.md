@@ -2,7 +2,7 @@
 
 > ⚠️ Working name — see `PLAN.md §8`. Not yet a public release.
 
-An open-source, MIT-licensed **menu-bar system monitor for Apple Silicon Macs** — a free
+An open-source **menu-bar system monitor for Apple Silicon Macs** — a free
 alternative to [iStat Menus](https://bjango.com/mac/istatmenus/). Shows **CPU, GPU, network,
 per-device temperatures, and memory** live in the menu bar.
 
@@ -71,7 +71,3 @@ Swift Package Manager, modular by metric (mirrors [exelban/stats](https://github
 Note: temperature/GPU reads use private IOKit/SMC/IOHID APIs, so the app is **not sandboxed**
 and won't ship on the Mac App Store — distribution is Developer-ID-signed + notarized + Homebrew
 cask (Phase 5).
-
-## License
-
-[MIT](LICENSE).
