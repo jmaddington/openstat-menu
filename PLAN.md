@@ -2,7 +2,7 @@
 
 > Working title: **OpenStat** (name TBD — see "Naming" below). A native macOS menu-bar
 > system monitor showing **CPU, GPU, network, per-device temperatures, and memory**.
-> Target: a free, MIT-licensed, actively maintained alternative to the commercial
+> Target: a free, actively maintained alternative to the commercial
 > [iStat Menus](https://bjango.com/mac/istatmenus/), positioned alongside the leading
 > open-source incumbent [Stats](https://github.com/exelban/stats).
 
@@ -86,7 +86,7 @@ Full comparison in `docs/prior-art.md`. Highlights:
 - **[Hot](https://github.com/macmade/Hot)** (MIT) — compact, readable SMC + thermal-pressure
   reference.
 - **iGlance** (GPL-3.0, abandoned 2020) and **MenuMeters** (GPL-2.0, dormant) — cautionary
-  tales; also GPL makes their code license-incompatible with our MIT plan.
+  tales; also GPL means we cannot borrow their code.
 
 **How we differentiate / where to win:**
 1. **UX polish + configurability** — the actual reason people pay for iStat Menus (stacked
@@ -235,7 +235,7 @@ developer (or an agent team) and are rough.
 
 ### Phase 0 — Foundations (~few days)
 - Init repo; **`bd init --server --quiet`** (beads from day one per house rules); set up
-  `.gitignore`, README, LICENSE (MIT).
+  `.gitignore`, README.
 - Xcode app project (`LSUIElement=YES`, non-sandboxed), local Swift Packages skeleton
   (`Kit`, `SMCBridge`, `Modules/*`).
 - CI (GitHub Actions): build + unit tests on macOS runner.
@@ -311,8 +311,8 @@ developer (or an agent team) and are rough.
 
 ## 8. Licensing & naming
 
-- **License: MIT** — matches the reference ecosystem, lets us borrow from Stats et al., and
-  maximizes contribution.
+- **License: not chosen.** The repo ships no license file (owner decision, 2026-12-04); the owner
+  picks one, if any, before a public release. Do not add one unasked.
 - **Naming:** "OpenStat" is a working placeholder and **must be checked** for trademark /
   npm-Homebrew / existing-project collisions before public launch (iStat Menus is a Bjango
   trademark — avoid "iStat"/"iStats"). Candidates to vet: OpenStat, BarMetrics, Sysbar,
