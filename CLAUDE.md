@@ -94,6 +94,30 @@ the owner's processes and IP address).
   `notary` keychain profile. Pipeline = `bundle.sh` → `sign.sh` → `package.sh` (refuses to skip
   notarization unless `NOTARIZE=0`).
 
+## Auto-update (Sparkle 2, same setup as Alaria / `~/dev/hermes-mac`)
+
+- App: `Sources/OpenStat/Updater.swift` (starts only inside a .app with `SUFeedURL`) fills an
+  `UpdateModel` (OpenStatKit, no Sparkle dependency) that drives Settings > Updates (auto-check /
+  auto-install toggles, Check Now) and "Check for Updates…" in the right-click menu. Checks daily.
+- Feed: `SUFeedURL` = `releases/latest/download/appcast.xml`. The release `sign` job runs
+  `scripts/make-appcast.sh` on the notarized DMG; `publish` uploads `appcast.xml` with it. Each
+  appcast holds only its own release. **The feed 404s while the repo is private**, so updates only
+  work once the repo (or the release assets) are public.
+- Signing: DMG EdDSA-signed with secret `SPARKLE_ED_PRIVATE_KEY` (`release` environment; set once
+  with `scripts/ci/set-sparkle-secret.sh` in a real Terminal). The app accepts only updates matching
+  `SUPublicEDKey` in `Resources/Info.plist`. **The only key backup is the maintainer's login
+  keychain, account `sparkle-openstat`. If it is lost, installed copies can't verify future updates.**
+- Versioning: Sparkle compares `CFBundleVersion` = the release workflow run number; the workflow
+  refuses a build number that isn't higher than the live appcast's. Don't rename/recreate release.yml.
+- Build: `bundle.sh` embeds `Sparkle.framework` from `.build/artifacts`; `sign.sh` signs it
+  inside-out before the app (never `--deep`). `scripts/ci/unpack_app.py` allows the framework's
+  symlinks (relative, no `..`, nothing stored beneath one).
+- Upgrading Sparkle: bump `Package.swift` and `SPARKLE_VERSION`/`SPARKLE_SHA256` in
+  `scripts/ci/sparkle-tools.sh`.
+- Local dry run: `SPARKLE_KEYCHAIN_ACCOUNT=sparkle-openstat VERSION=… BUILD=… scripts/make-appcast.sh <dmg>`
+  (macOS shows a keychain prompt for `sign_update`; only the user may answer it).
+- Copies without Sparkle (v0.2.0 and earlier) must install the first Sparkle release by hand.
+
 ## Architecture Overview
 
 Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring exelban/stats.
@@ -131,7 +155,8 @@ None of the five metrics need root.
   (temps, volumes, swap), plain rows for lists (`iconPath` adds the app icon). Summarize; never
   dump raw data (e.g. one row per temperature device, not per sensor).
 - **Reference (2026-12-04):** user benchmarks against iStat Menus' dropdowns for information
-  density. Match the usefulness, not the look. Nothing may call outside services (no public-IP lookup).
+  density. Match the usefulness, not the look. Nothing may call outside services (no public-IP
+  lookup); the one exception is the update check against GitHub Releases (user request, 2026-12-04).
 - **Top processes** (CPU, Memory): scanned only while the dropdown is open
   (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
   user's processes are readable without root.

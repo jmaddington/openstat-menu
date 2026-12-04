@@ -48,7 +48,9 @@ compact dropdown; right-click for Settings, Launch at Login and Quit.
 | **Network** | current traffic | upload and download history, interface name, IP address, recent peaks |
 | **Disk** | boot volume fullness | read/write activity, free space on every attached volume |
 
-- **Stays on your Mac.** OpenStat makes no network requests.
+- **Stays on your Mac.** Nothing OpenStat reads leaves the machine. Its only network request is a
+  daily check for a new version on GitHub, which you can turn off in Settings.
+- **Updates itself.** New releases install through Sparkle, and every update is signature-checked.
 - **No admin password.** No helper tool, no root. Process lists therefore show your own apps, not
   system daemons.
 - **Light.** Samples every two to three seconds off the main thread; process lists are scanned only
@@ -87,7 +89,9 @@ make icon                                  # redraw the app icon from scripts/ma
 
 Push a `vX.Y.Z` tag on `main`. GitHub Actions tests, builds, signs, notarizes and publishes
 `OpenStat-X.Y.Z.dmg` as a release. Signing credentials live in the repository's `release`
-environment (`scripts/ci/set-release-secrets.sh` sets them once). To do the same locally:
+environment (`scripts/ci/set-release-secrets.sh` sets them once). The same run signs the DMG for
+Sparkle and attaches `appcast.xml`, which installed copies read to update themselves
+(`scripts/ci/set-sparkle-secret.sh` sets that key once). To do the same locally:
 `DEVELOPER_ID="Developer ID Application: … (TEAMID)" scripts/notarize.sh`.
 
 ## How it works
