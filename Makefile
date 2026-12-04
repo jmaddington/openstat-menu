@@ -6,7 +6,7 @@
 DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 export DEVELOPER_DIR
 
-.PHONY: build test run probe clean icon
+.PHONY: build test run probe clean icon installer-art
 
 build:
 	swift build
@@ -29,3 +29,8 @@ clean:
 icon:
 	swift scripts/make-icon.swift build/AppIcon.iconset
 	iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns
+
+# Redraw the installer (DMG) window background from scripts/make-installer-art.swift; commit the result.
+installer-art:
+	swift scripts/make-installer-art.swift build/art
+	tiffutil -cathidpicheck build/art/dmg-background.png build/art/dmg-background@2x.png -out Resources/dmg/background.tiff
