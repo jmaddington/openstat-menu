@@ -16,6 +16,8 @@ struct ModuleDetailView: View {
     var interactive = true
     /// Runs a clickable row's action (see `DetailRow.actionID`).
     var perform: (String) -> Void = { _ in }
+    /// When an update is waiting, the footer shows a pill that opens the updater.
+    var updates: UpdateModel?
 
     static let width: CGFloat = 272
     private static let maxSectionsHeight: CGFloat = 340
@@ -37,6 +39,7 @@ struct ModuleDetailView: View {
             } else if !state.details.isEmpty {
                 sections
             }
+            if interactive, let updates { UpdatePill(updates: updates) }
             footer
         }
         .padding(10)
@@ -369,5 +372,32 @@ struct HistoryGraph: View {
         p.addLine(to: CGPoint(x: 0, y: size.height))
         p.closeSubpath()
         return p
+    }
+}
+
+/// "Update available" strip above the dropdown footer; hidden unless an update is waiting.
+///
+/// AIDEV-NOTE: OS-UPDATE-PILL; this is the gentle reminder for scheduled updates. A menu-bar-only
+/// app's update window can open unnoticed behind other windows, so the news goes where the user looks.
+private struct UpdatePill: View {
+    @ObservedObject var updates: UpdateModel
+
+    var body: some View {
+        if let version = updates.availableVersion {
+            Button { updates.check() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle.fill")
+                    Text("OpenStat \(version) is available")
+                    Spacer()
+                    Text("Update").fontWeight(.semibold)
+                }
+                .font(.system(size: 11))
+                .foregroundColor(.white)
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
