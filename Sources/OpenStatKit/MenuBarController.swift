@@ -19,6 +19,8 @@ public final class MenuBarController: NSObject {
     private var popover: NSPopover?
     private var popoverModuleID: String?
     private var settingsWindow: NSWindow?
+    /// Set by the app when it can update itself; adds Settings > Updates and "Check for Updates…".
+    public var updates: UpdateModel?
 
     public init(preferences: Preferences = .shared) {
         self.preferences = preferences
@@ -171,7 +173,8 @@ public final class MenuBarController: NSObject {
             let view = SettingsView(
                 entries: modules.map { .init(id: $0.id, name: $0.displayName) },
                 isEnabled: { [weak self] in self?.items[$0] != nil },
-                setEnabled: { [weak self] id, on in self?.setEnabled(on, moduleID: id) }
+                setEnabled: { [weak self] id, on in self?.setEnabled(on, moduleID: id) },
+                updates: updates
             )
             let hosting = NSHostingController(rootView: view)
             let window = NSWindow(contentViewController: hosting)
@@ -198,12 +201,22 @@ public final class MenuBarController: NSObject {
         launchItem.target = self
         launchItem.state = LaunchAtLogin.isEnabled ? .on : .off
         menu.addItem(launchItem)
+        if let updates {
+            let check = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+            check.target = self
+            check.isEnabled = updates.canCheck
+            menu.addItem(check)
+        }
         menu.addItem(.separator())
 
         menu.addItem(NSMenuItem(title: "Quit OpenStat",
                                 action: #selector(NSApplication.terminate(_:)),
                                 keyEquivalent: "q"))
         return menu
+    }
+
+    @objc private func checkForUpdates() {
+        updates?.check()
     }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
