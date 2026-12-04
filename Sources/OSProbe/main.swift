@@ -25,8 +25,11 @@ if let snapshotDir {
     for module in modules { module.detailVisibilityChanged(true) }
 }
 
+// `--demo` (with --snapshot) renders made-up readings instead, for publishable screenshots.
+let demo = args.contains("--demo")
+
 // Seed baselines for delta-based readers. Snapshots take extra ticks so history graphs have shape.
-for _ in 0..<(snapshotDir == nil ? 1 : 24) {
+for _ in 0..<(demo ? 0 : (snapshotDir == nil ? 1 : 24)) {
     for module in modules { _ = module.sample() }
     Thread.sleep(forTimeInterval: snapshotDir == nil ? 1.5 : 0.6)
 }
@@ -34,7 +37,8 @@ for _ in 0..<(snapshotDir == nil ? 1 : 24) {
 print("OpenStat probe — live readings on this machine:")
 var anyNil = false
 var states: [ModuleState] = []
-for module in modules {
+if demo { states = Demo.states() }
+for module in (demo ? [] : modules) {
     let display = module.sample()
     let title = display?.title ?? "(nil)"
     if title == "(nil)" { anyNil = true }
