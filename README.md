@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="site/img/menubar-dark.png" height="34" alt="Six OpenStat icons in the menu bar">
+  <img src="site/img/menubar-dark.png" height="34" alt="Seven OpenStat icons in the menu bar">
 </p>
 
 <p align="center">
@@ -27,6 +27,7 @@
 </p>
 <p align="center">
   <img src="site/img/disk-dark.png" width="250" alt="Disk dropdown">
+  <img src="site/img/sound-dark.png" width="250" alt="Sound dropdown">
   <img src="site/img/sensors-dark.png" width="250" alt="Temperature dropdown">
   <img src="site/img/gpu-dark.png" width="250" alt="GPU dropdown">
 </p>
@@ -36,7 +37,7 @@
 
 ## What's in it
 
-Six menu-bar items, each the width of a normal icon with a small level bar. Click one for a
+Seven menu-bar items (hide any you don't want in Settings), each the width of a normal icon with a small level bar. Click one for a
 compact dropdown; right-click for Settings, Launch at Login and Quit.
 
 | | Menu bar shows | Dropdown adds |
@@ -47,6 +48,7 @@ compact dropdown; right-click for Settings, Launch at Login and Quit.
 | **Memory** | share in use | app / wired / compressed split, pressure, swap, top processes by real memory |
 | **Network** | current traffic | upload and download history, interface name, IP address, recent peaks |
 | **Disk** | boot volume fullness | read/write activity, free space on every attached volume, SSD health (wear, temperature, data written) |
+| **Sound** | output volume | output and input devices; click one to switch to it |
 
 - **Stays on your Mac.** Nothing OpenStat reads leaves the machine. Its only network request is a
   daily check for a new version on GitHub, which you can turn off in Settings.
