@@ -6,6 +6,7 @@ import NetworkModule
 import GPUModule
 import SensorsModule
 import DiskModule
+import SoundModule
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = MenuBarController()
@@ -18,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.register(MemoryModule())
         controller.register(NetworkModule())
         controller.register(DiskModule())
+        controller.register(SoundModule())
         controller.updates = Updater.shared.start()
         controller.start()
         Log.general.info("OpenStat launched [OS-BOOT01]")
