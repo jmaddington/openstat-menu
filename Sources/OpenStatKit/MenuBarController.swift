@@ -151,7 +151,12 @@ public final class MenuBarController: NSObject {
         let view = ModuleDetailView(
             state: state,
             openSettings: { [weak self] in self?.popover?.close(); self?.showSettings() },
-            quit: { NSApp.terminate(nil) }
+            quit: { NSApp.terminate(nil) },
+            perform: { [weak self] action in
+                // Row click: let the module act, then re-sample so the dropdown shows the result.
+                self?.modules.first { $0.id == id }?.perform(action: action)
+                self?.scheduler.runNow(id: id)
+            }
         )
         let hosting = NSHostingController(rootView: view)
         hosting.sizingOptions = .preferredContentSize

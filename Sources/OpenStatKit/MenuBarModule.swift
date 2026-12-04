@@ -19,10 +19,14 @@ public protocol MenuBarModule: AnyObject {
     /// Called on the main thread when this module's dropdown opens/closes, so expensive detail-only
     /// work (e.g. the process scan) runs only while someone is looking. Default: no-op.
     func detailVisibilityChanged(_ visible: Bool)
+    /// Called on the main thread when the user clicks a row that carries this `actionID`. The
+    /// controller re-samples right after, so the dropdown shows the result. Default: no-op.
+    func perform(action: String)
 }
 
 public extension MenuBarModule {
     func detailVisibilityChanged(_ visible: Bool) {}
+    func perform(action: String) {}
 }
 
 /// What a module wants shown in its menu-bar item on a given tick.
@@ -96,13 +100,20 @@ public struct DetailRow: Equatable {
     /// File whose Finder icon leads the row (an app bundle or executable, for process lists). The
     /// view resolves it on the main thread, so modules stay free of AppKit image work.
     public var iconPath: String?
+    /// Non-nil makes the row one choice in a list: true leads it with a checkmark, false leaves the
+    /// checkmark's space empty so labels line up.
+    public var selected: Bool?
+    /// Non-nil makes the row clickable; the id is handed to `MenuBarModule.perform(action:)`.
+    public var actionID: String?
     public init(_ label: String, _ value: String, color: NSColor? = nil, fraction: Double? = nil,
-                iconPath: String? = nil) {
+                iconPath: String? = nil, selected: Bool? = nil, actionID: String? = nil) {
         self.label = label
         self.value = value
         self.color = color
         self.fraction = fraction
         self.iconPath = iconPath
+        self.selected = selected
+        self.actionID = actionID
     }
 }
 

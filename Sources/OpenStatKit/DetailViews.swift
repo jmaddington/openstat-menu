@@ -14,6 +14,8 @@ struct ModuleDetailView: View {
     /// False only for offscreen snapshots: ImageRenderer can't draw AppKit-backed ScrollView/Button
     /// (they render as yellow placeholder boxes), so DetailSnapshot draws static stand-ins.
     var interactive = true
+    /// Runs a clickable row's action (see `DetailRow.actionID`).
+    var perform: (String) -> Void = { _ in }
 
     static let width: CGFloat = 272
     private static let maxSectionsHeight: CGFloat = 340
@@ -84,6 +86,7 @@ struct ModuleDetailView: View {
                 Card { SectionView(section: section, tint: tint) }
             }
         }
+        .environment(\.rowAction, interactive ? perform : nil)
         // Only scroll when a module overflows its budget, so normal dropdowns size to content.
         if interactive, state.details.reduce(0, { $0 + $1.rows.count }) > Self.scrollThresholdRows {
             ScrollView { content }.frame(height: Self.maxSectionsHeight)
@@ -211,13 +214,48 @@ private enum IconCache {
     }
 }
 
+/// Handler for clickable rows; nil in offscreen snapshots (ImageRenderer can't draw buttons).
+private struct RowActionKey: EnvironmentKey {
+    static let defaultValue: ((String) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var rowAction: ((String) -> Void)? {
+        get { self[RowActionKey.self] }
+        set { self[RowActionKey.self] = newValue }
+    }
+}
+
 private struct RowView: View {
     let row: DetailRow
     let tint: Color
+    @Environment(\.rowAction) private var rowAction
+    @State private var hovering = false
 
     var body: some View {
+        if let actionID = row.actionID, let rowAction {
+            Button { rowAction(actionID) } label: { content.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .padding(.vertical, 2).padding(.horizontal, 4)
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.primary.opacity(hovering ? 0.09 : 0)))
+                .padding(.vertical, -2).padding(.horizontal, -4)
+                .onHover { hovering = $0 }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 2) {
             HStack(spacing: 5) {
+                if let selected = row.selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.accentColor)
+                        .opacity(selected ? 1 : 0)
+                        .frame(width: 10)
+                }
                 if let path = row.iconPath {
                     Image(nsImage: IconCache.icon(forPath: path))
                         .resizable().interpolation(.high).frame(width: 14, height: 14)
@@ -225,11 +263,11 @@ private struct RowView: View {
                     Circle().fill(Color(nsColor: color)).frame(width: 6, height: 6)
                 }
                 Text(row.label)
-                    .foregroundColor(row.fraction == nil && row.iconPath == nil ? .secondary : .primary)
+                    .foregroundColor(row.fraction == nil && row.iconPath == nil && row.selected == nil ? .secondary : .primary)
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
                 Text(row.value).monospacedDigit().lineLimit(1)
-                    .foregroundColor(row.fraction == nil ? .primary : .secondary)
+                    .foregroundColor(row.fraction == nil && row.selected == nil ? .primary : .secondary)
                     .layoutPriority(1)
             }
             .font(.system(size: 11))
