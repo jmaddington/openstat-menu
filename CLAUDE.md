@@ -76,6 +76,12 @@ UI change.
 **App icon:** drawn by `scripts/make-icon.swift` (dark plate, five level bars, live trace). Edit the
 script and run `make icon`; commit the regenerated `Resources/AppIcon.icns`.
 
+**Website + screenshots:** `site/index.html` is the self-contained product page (not hosted
+anywhere yet); README and page share `site/img/`. Regenerate the screenshots with
+`swift run OSProbe --demo --snapshot site/img` — demo data lives in `Sources/OSProbe/Demo.swift` and
+must be kept in step with what modules emit. Never publish screenshots of live readings (they show
+the owner's processes and IP address).
+
 ## Release (signed + notarized, automatic)
 
 - **CI:** push a `vX.Y.Z` tag on a commit that is on `main` → `.github/workflows/release.yml` tests,
