@@ -13,14 +13,14 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "OpenStat",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule"],
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         // AIDEV-NOTE: OS-PROBE-PKG; headless end-to-end smoke test — drives every real reader on the
         // host hardware (no GUI / NSStatusItem) and prints titles. `swift run OSProbe`.
         .executableTarget(
             name: "OSProbe",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule"],
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
@@ -39,6 +39,11 @@ let package = Package(
         ),
         .target(
             name: "NetworkModule",
+            dependencies: ["OpenStatKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .target(
+            name: "DiskModule",
             dependencies: ["OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
@@ -72,6 +77,11 @@ let package = Package(
         .testTarget(
             name: "MemoryModuleTests",
             dependencies: ["MemoryModule"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "DiskModuleTests",
+            dependencies: ["DiskModule", "OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(

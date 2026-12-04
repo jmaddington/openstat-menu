@@ -12,29 +12,126 @@ public protocol MenuBarModule: AnyObject {
     var displayName: String { get }
     /// Sampling period in seconds.
     var sampleInterval: TimeInterval { get }
+    /// SF Symbol drawn in the menu bar (the item is icon-width; values live in the dropdown).
+    var symbolName: String { get }
     /// Called off the main thread every `sampleInterval`. Return what to show, or nil to skip redraw.
     func sample() -> ModuleDisplay?
+    /// Called on the main thread when this module's dropdown opens/closes, so expensive detail-only
+    /// work (e.g. the process scan) runs only while someone is looking. Default: no-op.
+    func detailVisibilityChanged(_ visible: Bool)
+}
+
+public extension MenuBarModule {
+    func detailVisibilityChanged(_ visible: Bool) {}
 }
 
 /// What a module wants shown in its menu-bar item on a given tick.
 public struct ModuleDisplay {
+    /// Headline value, e.g. "42%". Shown in the dropdown header and the item's tooltip (not the bar).
     public var title: String?
     public var graph: GraphSpec?
-    public init(title: String? = nil, graph: GraphSpec? = nil) {
+    /// 0...1 fill of the menu-bar icon's level bar. nil → falls back to the newest graph value.
+    public var level: Double?
+    /// Breakdown shown in the dropdown (empty → dropdown shows title + graph only).
+    public var details: [DetailSection]
+    public init(title: String? = nil, graph: GraphSpec? = nil, level: Double? = nil,
+                details: [DetailSection] = []) {
         self.title = title
         self.graph = graph
+        self.level = level
+        self.details = details
     }
 }
 
-/// A sparkline to render into the menu-bar item.
-public struct GraphSpec {
+/// A titled group in a module's dropdown: an optional stacked "share of a whole" bar (with its
+/// legend) followed by label/value rows.
+public struct DetailSection: Equatable {
+    public var title: String?
+    public var bar: [BarSegment]
+    /// A strip of small vertical meters (e.g. one per CPU core), drawn above the rows.
+    public var cells: [MeterCell]
+    public var rows: [DetailRow]
+    public init(title: String? = nil, bar: [BarSegment] = [], cells: [MeterCell] = [],
+                rows: [DetailRow] = []) {
+        self.title = title
+        self.bar = bar
+        self.cells = cells
+        self.rows = rows
+    }
+}
+
+/// One slice of a stacked bar; also rendered as a legend entry (dot, label, value).
+public struct BarSegment: Equatable {
+    public var label: String
+    public var value: String
+    /// Share of the bar, 0...1. Segments are drawn in order; any remainder is left as empty track.
+    public var fraction: Double
+    public var color: NSColor
+    public init(_ label: String, _ value: String, fraction: Double, color: NSColor) {
+        self.label = label
+        self.value = value
+        self.fraction = fraction
+        self.color = color
+    }
+}
+
+/// One small vertical meter in a section's `cells` strip.
+public struct MeterCell: Equatable {
+    /// Fill, 0...1.
+    public var fraction: Double
+    public var color: NSColor
+    public init(fraction: Double, color: NSColor) {
+        self.fraction = fraction
+        self.color = color
+    }
+}
+
+/// One label/value line. `fraction` (0...1) adds a thin meter under the line, tinted with `color`;
+/// without a fraction, `color` tints a leading dot (nil → no dot).
+public struct DetailRow: Equatable {
+    public var label: String
+    public var value: String
+    public var color: NSColor?
+    public var fraction: Double?
+    /// File whose Finder icon leads the row (an app bundle or executable, for process lists). The
+    /// view resolves it on the main thread, so modules stay free of AppKit image work.
+    public var iconPath: String?
+    public init(_ label: String, _ value: String, color: NSColor? = nil, fraction: Double? = nil,
+                iconPath: String? = nil) {
+        self.label = label
+        self.value = value
+        self.color = color
+        self.fraction = fraction
+        self.iconPath = iconPath
+    }
+}
+
+/// Recent history for the dropdown's graph (and, via its newest value, the menu-bar level bar).
+public struct GraphSpec: Equatable {
+    public enum Style: Equatable {
+        /// One series as a filled line.
+        case area
+        /// Two series as bars stacked on each other (values + secondary share the 0...1 scale).
+        case stacked
+        /// Two series as bars growing up (values) and down (secondary) from a centre line.
+        case mirrored
+    }
     /// Normalized samples in 0...1, oldest → newest.
     public var values: [Double]
     public var color: NSColor
-    public var size: NSSize
-    public init(values: [Double], color: NSColor, size: NSSize = NSSize(width: 36, height: 16)) {
+    /// Second series for `.stacked` / `.mirrored`; same length and scale as `values`.
+    public var secondary: [Double]
+    public var secondaryColor: NSColor
+    public var style: Style
+    /// Dot/label/value entries shown under the graph (fractions are ignored).
+    public var legend: [BarSegment]
+    public init(values: [Double], color: NSColor, secondary: [Double] = [],
+                secondaryColor: NSColor = .systemPink, style: Style = .area, legend: [BarSegment] = []) {
         self.values = values
         self.color = color
-        self.size = size
+        self.secondary = secondary
+        self.secondaryColor = secondaryColor
+        self.style = style
+        self.legend = legend
     }
 }

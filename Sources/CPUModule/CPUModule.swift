@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import IOKit
 import OpenStatKit
 
 /// CPU usage module: aggregate utilization for Apple Silicon, sampled from Mach per-core ticks.
@@ -10,16 +12,24 @@ import OpenStatKit
 public final class CPUModule: MenuBarModule {
     public let id = "cpu"
     public let displayName = "CPU"
+    public let symbolName = "cpu"
     public let sampleInterval: TimeInterval = 2
 
-    private var history = SampleHistory(capacity: 30)
+    /// Two minutes of user / system share (percent), stacked in the dropdown graph.
+    private var userHistory = SampleHistory(capacity: 60)
+    private var systemHistory = SampleHistory(capacity: 60)
 
     /// Previous per-core tick snapshot; `nil` until the first successful read establishes a baseline.
     private var previousTicks: [CoreTicks]?
 
     public init() {}
 
+    public func detailVisibilityChanged(_ visible: Bool) { detailVisible.set(visible) }
+
     public func sample() -> ModuleDisplay? {
+        // Process scan first, so its baseline advances even on ticks where the aggregate bails out.
+        let processRows = sampleTopProcesses()
+
         guard let current = Self.readCoreTicks() else {
             // Read failed (e.g. host_processor_info error). Skip redraw; keep prior baseline intact.
             return nil
@@ -32,18 +42,159 @@ public final class CPUModule: MenuBarModule {
             return nil
         }
 
-        guard let percent = Self.aggregatePercent(previous: previous, current: current) else {
+        guard let percent = Self.aggregatePercent(previous: previous, current: current),
+              let split = Self.breakdown(previous: previous, current: current) else {
             // No elapsed ticks between snapshots (identical/mismatched) — nothing meaningful to show.
             return nil
         }
 
-        history.push(percent)
+        userHistory.push(split.user)
+        systemHistory.push(split.system)
         let title = "\(Int(percent.rounded()))%"
         Log.modules.debug("CPUModule sample \(title, privacy: .public) [OS-CPU03]")
+
+        var details: [DetailSection] = []
+        if let perCore = Self.perCorePercent(previous: previous, current: current) {
+            let efficiency = Self.efficiencyCores
+            details.append(DetailSection(
+                title: Self.coresTitle(count: perCore.count),
+                cells: perCore.enumerated().map { i, p in
+                    MeterCell(fraction: p / 100,
+                              color: efficiency.contains(i) ? Self.efficiencyColor : .systemBlue)
+                }
+            ))
+        }
+        if let processRows {
+            details.append(DetailSection(title: "Top processes", rows: processRows))
+        }
+        details.append(DetailSection(rows: [
+            DetailRow("Load average", Self.loadAverage()),
+            DetailRow("Uptime", Self.formatUptime(Self.uptimeSeconds())),
+        ]))
+
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: 100), color: .systemBlue)
+            graph: GraphSpec(
+                values: userHistory.normalized(max: 100), color: .systemBlue,
+                secondary: systemHistory.normalized(max: 100), secondaryColor: .systemRed,
+                style: .stacked,
+                legend: [
+                    BarSegment("User", Self.pct(split.user), fraction: 0, color: .systemBlue),
+                    BarSegment("System", Self.pct(split.system), fraction: 0, color: .systemRed),
+                ]),
+            level: percent / 100,
+            details: details
         )
+    }
+
+    // MARK: - Cores, load, uptime
+
+    private static let efficiencyColor = NSColor.systemTeal
+
+    private static func coresTitle(count: Int) -> String {
+        if let p = perfLevelCores.performance, let e = perfLevelCores.efficiency, e > 0 {
+            return "\(e) efficiency · \(p) performance"
+        }
+        return "\(count) cores"
+    }
+
+    /// Logical CPU indexes that are efficiency cores, from the device tree's per-cpu `cluster-type`
+    /// ("E"/"P") and `logical-cpu-id`. Empty when the tree has neither (then all cores draw alike).
+    ///
+    /// AIDEV-NOTE: OS-CPU-CLUSTER; read from IODeviceTree rather than assuming "E cores come first" —
+    /// host_processor_info order vs. perf level is otherwise undocumented. Static for the process.
+    private static let efficiencyCores: Set<Int> = {
+        var result = Set<Int>()
+        let cpus = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/cpus")
+        guard cpus != 0 else { return result }
+        defer { IOObjectRelease(cpus) }
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryGetChildIterator(cpus, "IODeviceTree", &iterator) == KERN_SUCCESS else { return result }
+        defer { IOObjectRelease(iterator) }
+        while case let cpu = IOIteratorNext(iterator), cpu != 0 {
+            defer { IOObjectRelease(cpu) }
+            guard let type = IORegistryEntryCreateCFProperty(cpu, "cluster-type" as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? Data,
+                  let id = IORegistryEntryCreateCFProperty(cpu, "logical-cpu-id" as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? NSNumber
+            else { continue }
+            if type.first == UInt8(ascii: "E") { result.insert(id.intValue) }
+        }
+        return result
+    }()
+
+    /// 1-, 5- and 15-minute load averages, e.g. "2.31  1.98  1.75".
+    private static func loadAverage() -> String {
+        var loads = [Double](repeating: 0, count: 3)
+        guard getloadavg(&loads, 3) == 3 else { return "—" }
+        return loads.map { String(format: "%.2f", $0) }.joined(separator: "  ")
+    }
+
+    private static func uptimeSeconds() -> TimeInterval {
+        var boot = timeval()
+        var len = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &boot, &len, nil, 0) == 0, boot.tv_sec > 0 else { return 0 }
+        return max(0, Date().timeIntervalSince1970 - TimeInterval(boot.tv_sec))
+    }
+
+    /// "8d 12h", "3h 5m", "12m".
+    static func formatUptime(_ seconds: TimeInterval) -> String {
+        let minutes = Int(max(0, seconds)) / 60
+        let (d, h, m) = (minutes / 1440, (minutes % 1440) / 60, minutes % 60)
+        if d > 0 { return "\(d)d \(h)h" }
+        if h > 0 { return "\(h)h \(m)m" }
+        return "\(m)m"
+    }
+
+    // MARK: - Top processes (only while the dropdown is open)
+
+    private static let topProcessCount = 5
+    private let detailVisible = AtomicFlag()
+    private var previousProcesses: (at: DispatchTime, usage: [pid_t: ProcessUsage])?
+
+    /// nil while the dropdown is closed (no scan, baseline dropped). Otherwise the top CPU users
+    /// since the previous scan — or a placeholder row on the first scan, which only sets the baseline.
+    ///
+    /// AIDEV-NOTE: OS-CPU-TOP; percent is per core (200% = two cores busy), current user's processes
+    /// only (see ProcessSampler). Needs two scans, hence the brief "Measuring…" after opening.
+    private func sampleTopProcesses() -> [DetailRow]? {
+        guard detailVisible.get() else {
+            previousProcesses = nil
+            return nil
+        }
+        let now = DispatchTime.now()
+        guard let previous = previousProcesses else {
+            previousProcesses = (now, ProcessSampler.snapshot())
+            return [DetailRow("Measuring…", "")]
+        }
+        let elapsed = Double(now.uptimeNanoseconds &- previous.at.uptimeNanoseconds) / 1e9
+        // Opening the dropdown fires an immediate extra sample; a sub-half-second window is all
+        // noise, so keep the existing baseline and wait for the next regular tick.
+        guard elapsed >= 0.5 else { return [DetailRow("Measuring…", "")] }
+        let usage = ProcessSampler.snapshot()
+        previousProcesses = (now, usage)
+        let top = ProcessSampler.topCPU(previous: previous.usage, current: usage,
+                                        elapsed: elapsed, limit: Self.topProcessCount)
+        guard !top.isEmpty else { return [DetailRow("All idle", "")] }
+        return top.map {
+            DetailRow(ProcessSampler.name(of: $0.pid),
+                      String(format: $0.percent >= 10 ? "%.0f%%" : "%.1f%%", $0.percent),
+                      iconPath: ProcessSampler.iconPath(of: $0.pid))
+        }
+    }
+
+    private static func pct(_ v: Double) -> String { String(format: "%.0f%%", v) }
+
+    /// P/E core counts from `hw.perflevel{0,1}.logicalcpu` (read once; static for the process).
+    private static let perfLevelCores: (performance: Int?, efficiency: Int?) = (
+        sysctlInt("hw.perflevel0.logicalcpu"), sysctlInt("hw.perflevel1.logicalcpu")
+    )
+
+    private static func sysctlInt(_ name: String) -> Int? {
+        var value: Int32 = 0
+        var len = MemoryLayout<Int32>.size
+        guard sysctlbyname(name, &value, &len, nil, 0) == 0 else { return nil }
+        return Int(value)
     }
 
     // MARK: - Tick math (pure, unit-tested)
@@ -51,6 +202,12 @@ public final class CPUModule: MenuBarModule {
     /// Per-core cumulative tick counts from `host_processor_info` (`PROCESSOR_CPU_LOAD_INFO`).
     /// Stored as `UInt32` (the raw bit pattern of the kernel's signed `integer_t` slots) so wrapping
     /// subtraction behaves like the underlying unsigned counters.
+    struct CPUBreakdown: Equatable {
+        var user: Double
+        var system: Double
+        var idle: Double
+    }
+
     struct CoreTicks: Equatable {
         var user: UInt32
         var system: UInt32
@@ -84,6 +241,35 @@ public final class CPUModule: MenuBarModule {
 
         guard sumTotal > 0 else { return nil }
         return Double(sumInUse) / Double(sumTotal) * 100.0
+    }
+
+    /// User / system / idle split (percent, summing to 100) across all cores. `nice` counts as user
+    /// (matches Activity Monitor). Same wrapping-delta rules and nil cases as `aggregatePercent`.
+    static func breakdown(previous: [CoreTicks], current: [CoreTicks]) -> CPUBreakdown? {
+        guard previous.count == current.count, !current.isEmpty else { return nil }
+        var user: UInt64 = 0, system: UInt64 = 0, idle: UInt64 = 0
+        for (prev, cur) in zip(previous, current) {
+            user   += UInt64(cur.user &- prev.user) + UInt64(cur.nice &- prev.nice)
+            system += UInt64(cur.system &- prev.system)
+            idle   += UInt64(cur.idle &- prev.idle)
+        }
+        let total = user + system + idle
+        guard total > 0 else { return nil }
+        let t = Double(total)
+        return CPUBreakdown(user: Double(user) / t * 100, system: Double(system) / t * 100,
+                            idle: Double(idle) / t * 100)
+    }
+
+    /// Busy percent (0...100) of each core, in `host_processor_info` order. Same wrapping-delta rules
+    /// as `aggregatePercent`; a core with no elapsed ticks reads 0. nil on mismatched/empty input.
+    static func perCorePercent(previous: [CoreTicks], current: [CoreTicks]) -> [Double]? {
+        guard previous.count == current.count, !current.isEmpty else { return nil }
+        return zip(previous, current).map { prev, cur in
+            let inUse = UInt64(cur.user &- prev.user) + UInt64(cur.system &- prev.system)
+                + UInt64(cur.nice &- prev.nice)
+            let total = inUse + UInt64(cur.idle &- prev.idle)
+            return total > 0 ? Double(inUse) / Double(total) * 100 : 0
+        }
     }
 
     // MARK: - Mach syscall
@@ -131,9 +317,4 @@ public final class CPUModule: MenuBarModule {
         }
         return cores
     }
-
-    // AIDEV-TODO(CPUModule): E/P cluster split (perflevel0=P / perflevel1=E via
-    //   sysctl hw.perflevelN.logicalcpu). Skipped for now: host_processor_info core ordering vs
-    //   perf-level indexing is undocumented on Apple Silicon, so a confident mapping isn't possible
-    //   without empirical verification. Aggregate % (the widget's must-have) ships without it.
 }
