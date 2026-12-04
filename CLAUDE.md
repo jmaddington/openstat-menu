@@ -76,6 +76,17 @@ UI change.
 **App icon:** drawn by `scripts/make-icon.swift` (dark plate, five level bars, live trace). Edit the
 script and run `make icon`; commit the regenerated `Resources/AppIcon.icns`.
 
+**Installer window:** the DMG opens as a styled window (artwork, 112 pt icons, arrow to
+Applications). Artwork is code: edit `scripts/make-installer-art.swift`, run `make installer-art`,
+commit `Resources/dmg/background.tiff`. Icon positions and window size live in the committed Finder
+layout file `Resources/dmg/DS_Store`, which `package.sh` copies in as `.DS_Store` (so the
+secret-holding sign job runs no drawing code or third-party tool). It only applies while the volume
+is named "OpenStat" and the art stays at `.background/background.tiff`. To change the layout, make
+a template with `create-dmg` (flags as in Alaria's `package.sh`; it opens a Finder window), mount
+it, copy its `.DS_Store` over `Resources/dmg/DS_Store`, then open a `NOTARIZE=0 scripts/package.sh`
+image and LOOK at it. Labels are drawn by Finder (black in light mode, white in dark), so the band
+behind the icons must stay mid-tone.
+
 **Website + screenshots:** `site/index.html` is the self-contained product page (not hosted
 anywhere yet); README and page share `site/img/`. Regenerate the screenshots with
 `swift run OSProbe --demo --snapshot site/img` — demo data lives in `Sources/OSProbe/Demo.swift` and
