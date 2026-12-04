@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenStat — your Mac's vitals, one icon wide</title>
+<meta name="description" content="OpenStat is a free, open-source menu-bar system monitor for Apple Silicon Macs: CPU, GPU, memory, temperature, network and disk.">
+<link rel="icon" href="img/icon.png">
+<style>
+  :root {
+    --bg: #070913; --panel: #10152a; --line: rgba(255,255,255,.08);
+    --text: #eef1fb; --muted: #9aa3c0; --cyan: #45f0d2; --blue: #2b62ff; --pink: #ff3d8b; --amber: #ffc24d;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); background: var(--bg);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header.hero {
+    position: relative; overflow: hidden; text-align: center; padding: 84px 0 72px;
+    background:
+      radial-gradient(700px 420px at 18% -10%, rgba(61,107,255,.38), transparent 70%),
+      radial-gradient(620px 380px at 88% 30%, rgba(255,77,141,.20), transparent 70%),
+      linear-gradient(#131a36, var(--bg));
+    border-bottom: 1px solid var(--line);
+  }
+  .hero img.icon { width: 148px; height: 148px; filter: drop-shadow(0 18px 40px rgba(43,98,255,.45)); }
+  h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.04; letter-spacing: -.03em; margin: 18px 0 14px; }
+  h1 span { background: linear-gradient(90deg, var(--cyan), #6f9bff 55%, var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { color: var(--muted); font-size: clamp(18px, 2.4vw, 22px); max-width: 640px; margin: 0 auto 30px; }
+  .cta { display: inline-flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    display: inline-block; padding: 13px 24px; border-radius: 999px; font-weight: 600; text-decoration: none;
+    border: 1px solid var(--line); background: rgba(255,255,255,.05);
+  }
+  .btn.primary { border: 0; color: #06101f; background: linear-gradient(90deg, var(--cyan), #7fb0ff); box-shadow: 0 10px 30px rgba(69,240,210,.25); }
+  .btn:hover { filter: brightness(1.1); }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 16px; }
+
+  .bar { margin: 46px auto 0; display: inline-block; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .bar img { display: block; height: 30px; border-radius: 7px; }
+  .bar p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+
+  section { padding: 76px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; margin: 0 0 10px; }
+  .sub { color: var(--muted); max-width: 660px; margin: 0 0 40px; }
+
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 30px; align-items: start; }
+  figure { margin: 0; }
+  figure img {
+    display: block; width: 272px; max-width: 100%; height: auto; margin: 0 auto; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.10); box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  figcaption { text-align: center; margin-top: 16px; }
+  figcaption b { display: block; font-size: 17px; }
+  figcaption span { color: var(--muted); font-size: 15px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+
+  pre { background: #0b0f20; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfd6f2; }
+  footer { padding: 36px 0 60px; color: var(--muted); font-size: 14px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <img class="icon" src="img/icon.png" alt="OpenStat app icon">
+    <h1>Your Mac's vitals,<br><span>one icon wide.</span></h1>
+    <p class="lede">OpenStat is a free, open-source system monitor that lives in the menu bar of Apple Silicon Macs. Six tiny icons; click one for the full picture.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/jmaddington/openstat-menu/releases/latest">Download for macOS</a>
+      <a class="btn" href="https://github.com/jmaddington/openstat-menu">View source</a>
+    </div>
+    <p class="fine">Apple Silicon · macOS 13 or later · signed and notarized</p>
+    <div class="bar">
+      <img src="img/menubar-dark.png" alt="Six OpenStat icons in the menu bar, each with a small level bar">
+      <p>CPU · GPU · Temperature · Memory · Network · Disk</p>
+    </div>
+  </div>
+</header>
+
+<section id="screens">
+  <div class="wrap">
+    <h2>Click an icon, get the detail</h2>
+    <p class="sub">Each dropdown is small enough for a laptop screen and updates live while it is open. Screenshots use sample data.</p>
+    <div class="shots">
+      <figure><img src="img/cpu-dark.png" alt="CPU dropdown" loading="lazy"><figcaption><b>CPU</b><span>User and system history, a meter per core, top processes, load and uptime.</span></figcaption></figure>
+      <figure><img src="img/memory-dark.png" alt="Memory dropdown" loading="lazy"><figcaption><b>Memory</b><span>App, wired and compressed memory, pressure, swap, and the apps using the most.</span></figcaption></figure>
+      <figure><img src="img/network-dark.png" alt="Network dropdown" loading="lazy"><figcaption><b>Network</b><span>Upload and download side by side, with the interface, its address and recent peaks.</span></figcaption></figure>
+      <figure><img src="img/disk-dark.png" alt="Disk dropdown" loading="lazy"><figcaption><b>Disk</b><span>Read and write activity, plus free space on every attached volume.</span></figcaption></figure>
+      <figure><img src="img/sensors-dark.png" alt="Temperature dropdown" loading="lazy"><figcaption><b>Temperature</b><span>One line per part of the machine: its average and its hottest sensor.</span></figcaption></figure>
+      <figure><img src="img/gpu-dark.png" alt="GPU dropdown" loading="lazy"><figcaption><b>GPU</b><span>Utilization over the last two minutes, with peak and average.</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <h2>Built to stay out of the way</h2>
+    <p class="sub">A monitor should not be the thing slowing your Mac down or phoning home.</p>
+    <div class="grid">
+      <div class="card"><h3><span class="dot" style="background:var(--cyan)"></span>One icon each</h3><p>Every item is the width of a normal menu-bar icon, with a level bar that fills as the reading rises. Hide the ones you don't want.</p></div>
+      <div class="card"><h3><span class="dot" style="background:#6f9bff"></span>Stays on your Mac</h3><p>OpenStat makes no network requests. Nothing it reads leaves the machine.</p></div>
+      <div class="card"><h3><span class="dot" style="background:var(--pink)"></span>No admin password</h3><p>It runs as you, with no helper tool and no root access. Process lists therefore show your own apps, not system daemons.</p></div>
+      <div class="card"><h3><span class="dot" style="background:var(--amber)"></span>Light on resources</h3><p>Readings are taken every two to three seconds off the main thread, and process lists are scanned only while a dropdown is open.</p></div>
+      <div class="card"><h3><span class="dot" style="background:var(--cyan)"></span>Made for Apple Silicon</h3><p>Efficiency and performance cores are shown separately, and temperatures come straight from the chip's own sensors.</p></div>
+      <div class="card"><h3><span class="dot" style="background:#6f9bff"></span>Open source</h3><p>Plain Swift and Swift Package Manager, one small module per metric, with unit tests for the maths.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="sub">Download the DMG from the latest release, drag OpenStat to Applications and open it. To start it with your Mac, right-click any OpenStat icon and choose Launch at Login.</p>
+    <p class="sub" style="margin-bottom:14px">Or build it yourself (needs Xcode):</p>
+<pre>git clone https://github.com/jmaddington/openstat-menu.git
+cd openstat-menu
+scripts/bundle.sh &amp;&amp; open build/OpenStat.app</pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">OpenStat is an independent project and is not affiliated with Apple. Not available on the Mac App Store, because reading temperatures needs APIs the App Store does not allow.</div>
+</footer>
+
+</body>
+</html>

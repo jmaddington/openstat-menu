@@ -1,73 +1,111 @@
-# OpenStat
+<p align="center">
+  <img src="site/img/icon.png" width="148" alt="OpenStat icon">
+</p>
 
-> ⚠️ Working name — see `PLAN.md §8`. Not yet a public release.
+<h1 align="center">OpenStat</h1>
 
-An open-source **menu-bar system monitor for Apple Silicon Macs** — a free
-alternative to [iStat Menus](https://bjango.com/mac/istatmenus/). Shows **CPU, GPU, network,
-per-device temperatures, and memory** live in the menu bar.
+<p align="center">
+  <b>Your Mac's vitals, one icon wide.</b><br>
+  A free, open-source menu-bar system monitor for Apple Silicon Macs.
+</p>
 
-## Status
+<p align="center">
+  <a href="https://github.com/jmaddington/openstat-menu/releases/latest"><b>Download</b></a>
+  &nbsp;·&nbsp; <a href="#whats-in-it">Features</a>
+  &nbsp;·&nbsp; <a href="#build-from-source">Build</a>
+  &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
+</p>
 
-All five requested metrics are implemented and unit-tested (62 tests), verified against live
-Apple Silicon (M1 Max). Remaining: UX polish (Phase 4) and signed/notarized distribution
-(Phase 5). See [`PLAN.md`](PLAN.md) for the full build plan and [`docs/`](docs/) for the research.
+<p align="center">
+  <img src="site/img/menubar-dark.png" height="34" alt="Six OpenStat icons in the menu bar">
+</p>
 
-| Metric | Phase | State |
-|--------|-------|-------|
-| CPU usage | 1 | ✅ implemented (`host_processor_info`, aggregate %) |
-| Memory | 1 | ✅ implemented (`host_statistics64`, pressure) |
-| Network | 2 | ✅ implemented (`NET_RT_IFLIST2` throughput) |
-| GPU usage | 2 | ✅ implemented (`IOAccelerator` utilization) |
-| Temperatures | 3 | ✅ implemented (AppleSMC + IOHID, per-device) |
-| Power rails | v2 | ⏸ deferred |
-| UX polish (graphs, settings, popovers) | 4 | ⬜ planned |
-| Distribution (notarize, Sparkle, cask) | 5 | ⬜ planned |
+<p align="center">
+  <img src="site/img/cpu-dark.png" width="250" alt="CPU dropdown">
+  <img src="site/img/memory-dark.png" width="250" alt="Memory dropdown">
+  <img src="site/img/network-dark.png" width="250" alt="Network dropdown">
+</p>
+<p align="center">
+  <img src="site/img/disk-dark.png" width="250" alt="Disk dropdown">
+  <img src="site/img/sensors-dark.png" width="250" alt="Temperature dropdown">
+  <img src="site/img/gpu-dark.png" width="250" alt="GPU dropdown">
+</p>
+<p align="center"><sub>Screenshots use sample data.</sub></p>
 
-## Requirements
+> **Working name.** "OpenStat" is a placeholder until a final name is picked (see `PLAN.md` §8).
 
-- **Apple Silicon** Mac (M-series). Intel is out of scope.
-- macOS 13+ (Ventura).
-- Swift 6 toolchain (Command Line Tools is enough for development).
+## What's in it
 
-## Build & run (development)
+Six menu-bar items, each the width of a normal icon with a small level bar. Click one for a
+compact dropdown; right-click for Settings, Launch at Login and Quit.
+
+| | Menu bar shows | Dropdown adds |
+|---|---|---|
+| **CPU** | total load | user/system history, a meter per core (efficiency and performance), top processes, load average, uptime |
+| **GPU** | utilization | two-minute history, peak and average |
+| **Temperature** | CPU temperature | average and hottest sensor for each part of the machine |
+| **Memory** | share in use | app / wired / compressed split, pressure, swap, top processes by real memory |
+| **Network** | current traffic | upload and download history, interface name, IP address, recent peaks |
+| **Disk** | boot volume fullness | read/write activity, free space on every attached volume |
+
+- **Stays on your Mac.** OpenStat makes no network requests.
+- **No admin password.** No helper tool, no root. Process lists therefore show your own apps, not
+  system daemons.
+- **Light.** Samples every two to three seconds off the main thread; process lists are scanned only
+  while a dropdown is open.
+- **Yours to arrange.** Turn any item off in Settings; hold ⌘ and drag to reorder them.
+
+## Install
+
+Download the DMG from the [latest release](https://github.com/jmaddington/openstat-menu/releases/latest),
+drag OpenStat to Applications and open it. Releases are Developer-ID signed and notarized.
+
+**Requirements:** an Apple Silicon Mac (Intel is not supported) and macOS 13 or later.
+
+## Build from source
+
+Needs Xcode (the Command Line Tools alone lack XCTest and the SwiftUI macro plugin; the Makefile
+points `DEVELOPER_DIR` at `/Applications/Xcode.app` for you).
 
 ```bash
-make build     # compile (swift build)
-make test      # unit tests (wraps DEVELOPER_DIR=Xcode; see below)
-make probe     # headless end-to-end: print every reader's live value on this host
-make run       # launch the menu-bar app (needs a GUI session)
+make build     # compile
+make test      # unit tests
+make probe     # print every reader's live value on this Mac, no GUI needed
+make run       # launch the menu-bar app
+scripts/bundle.sh && open build/OpenStat.app    # assemble a real .app
 ```
 
-The app runs as an accessory (menu-bar only, no Dock icon). Quit from any item's menu.
-
-> **Toolchain note:** `make test` points `DEVELOPER_DIR` at `/Applications/Xcode.app` because XCTest
-> ships with full Xcode, not the Command Line Tools. Plain `swift test` fails with "no such module
-> 'XCTest'". `build`/`run`/`probe` work with either toolchain.
-
-## Packaging & release
+Useful while changing the interface:
 
 ```bash
-scripts/bundle.sh                                        # build + assemble OpenStat.app (ad-hoc signed)
-DEVELOPER_ID="Developer ID Application: … (TEAMID)" \
-  scripts/notarize.sh                                    # sign + notarize + staple + DMG
+swift run OSProbe --snapshot out/          # render every dropdown from live readings to PNGs
+swift run OSProbe --demo --snapshot out/   # same, with sample data (how the screenshots here are made)
+make icon                                  # redraw the app icon from scripts/make-icon.swift
 ```
 
-`bundle.sh` wraps the release binary in a proper `.app` (Info.plist with `LSUIElement`). Because the
-temperature/GPU readers use private IOKit/SMC/IOHID APIs, the app is **not sandboxed** and ships via
-**Developer-ID notarization**, not the Mac App Store. `notarize.sh` is the only step needing an Apple
-Developer account (see the script header for one-time `notarytool` credential setup). Sparkle
-auto-update and the Homebrew cask are pending a public release.
+## Releasing
 
-## Architecture
+Push a `vX.Y.Z` tag on `main`. GitHub Actions tests, builds, signs, notarizes and publishes
+`OpenStat-X.Y.Z.dmg` as a release. Signing credentials live in the repository's `release`
+environment (`scripts/ci/set-release-secrets.sh` sets them once). To do the same locally:
+`DEVELOPER_ID="Developer ID Application: … (TEAMID)" scripts/notarize.sh`.
 
-Swift Package Manager, modular by metric (mirrors [exelban/stats](https://github.com/exelban/stats)):
+## How it works
 
-- `OpenStatKit` — shared contract (`MenuBarModule`), background `SamplingScheduler`,
-  `MenuBarController` (owns the `NSStatusItem`s), drawing helpers.
-- `CPUModule`, `MemoryModule`, … — one library target per metric; each implements
-  `MenuBarModule.sample()` (called off-main) and returns a `ModuleDisplay`.
-- `OpenStat` — the executable that registers modules and starts the controller.
+Swift Package Manager, one small library per metric:
 
-Note: temperature/GPU reads use private IOKit/SMC/IOHID APIs, so the app is **not sandboxed**
-and won't ship on the Mac App Store — distribution is Developer-ID-signed + notarized + Homebrew
-cask (Phase 5).
+- **`OpenStatKit`** is the shared part: the `MenuBarModule` protocol, a background sampling
+  scheduler, the menu-bar controller, and the SwiftUI dropdown built from a few common pieces
+  (history graph, stacked bar, meters, rows).
+- **`CPUModule`, `GPUModule`, `MemoryModule`, `NetworkModule`, `SensorsModule`, `DiskModule`** each
+  read one thing from the system and describe what to show. The maths in each is a pure function
+  with unit tests.
+- **`OpenStat`** is the app itself; **`OSProbe`** is a command-line check that needs no menu bar.
+
+Where the numbers come from: `host_processor_info` (CPU), `IOAccelerator` (GPU),
+`host_statistics64` (memory), `NET_RT_IFLIST2` counters (network), `IOBlockStorageDriver` statistics
+(disk), and the SMC plus IOHID sensors (temperature). Temperature and GPU readings use private
+Apple APIs, so the app is not sandboxed and cannot ship on the Mac App Store.
+
+More detail: [`PLAN.md`](PLAN.md) for the roadmap, [`docs/`](docs/) for the API research, and
+[`site/`](site/) for the product page.
