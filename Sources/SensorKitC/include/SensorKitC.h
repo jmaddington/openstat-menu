@@ -58,4 +58,31 @@ int sk_smc_read_value(uint32_t conn, uint32_t key, uint32_t type, uint32_t size,
 }
 #endif
 
+// --- NVMe drive health (SMART log page 02h; self-contained per call, no root) ---
+
+/// One NVMe drive's SMART health log, low 64 bits of each counter. Raw spec values.
+typedef struct {
+    char     name[64];            // product name, may be empty
+    uint8_t  critical_warning;    // bit field; 0 = no warning
+    uint16_t temperature_kelvin;
+    uint8_t  available_spare;     // percent
+    uint8_t  spare_threshold;     // percent
+    uint8_t  percent_used;        // rated endurance consumed; may exceed 100
+    uint64_t data_units_written;  // units of 1000 * 512 bytes
+    uint64_t power_cycles;
+    uint64_t power_on_hours;
+    uint64_t unsafe_shutdowns;
+    uint64_t media_errors;
+} SKNVMeHealth;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+/// Read the health log of every SMART-capable NVMe drive into out[0..cap). Returns the number
+/// written (>= 0), or -1 if IOKit could not be queried.
+int sk_nvme_copy_health(SKNVMeHealth *out, int cap);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* SENSORKITC_H */

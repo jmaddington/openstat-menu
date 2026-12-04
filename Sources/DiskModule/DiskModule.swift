@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import IOKit
 import OpenStatKit
+import SensorKitC
 
 /// One mounted volume's capacity, in bytes.
 struct VolumeInfo: Equatable {
@@ -22,6 +23,23 @@ struct DiskCounters: Equatable {
     var writeBytes: UInt64
 }
 
+/// One NVMe drive's SMART health, decoded from the raw log.
+struct DriveHealth: Equatable {
+    var name: String
+    /// Any SMART critical-warning bit set (spare low, temperature, reliability, read-only, backup).
+    var hasWarning: Bool
+    var celsius: Double
+    var sparePercent: Int
+    var spareThresholdPercent: Int
+    /// Share of the drive's rated write endurance already used; can exceed 100.
+    var percentUsed: Int
+    var bytesWritten: Double
+    var powerOnHours: UInt64
+    var mediaErrors: UInt64
+
+    var lifeRemaining: Double { Double(max(0, 100 - percentUsed)) / 100 }
+}
+
 /// Disk space module: free/used space on every attached, user-visible volume (internal, external,
 /// disk images, network shares). The menu-bar level and headline track the boot volume.
 ///
@@ -35,12 +53,16 @@ public final class DiskModule: MenuBarModule {
     public let sampleInterval: TimeInterval = 2
 
     private static let volumeRefreshSeconds: Double = 30
+    /// SMART health changes over weeks; re-read it every 5 minutes.
+    private static let healthRefreshSeconds: Double = 300
     /// Minimum graph scale (1 MB/s per direction) so idle trickle doesn't fill the graph.
     private static let graphFloorBytesPerSec: Double = 1_000_000
 
     private var loggedNoVolumes = false
     private var volumes: [VolumeInfo] = []
     private var volumesReadAt: DispatchTime?
+    private var health: [DriveHealth] = []
+    private var healthReadAt: DispatchTime?
     private var previousIO: (at: DispatchTime, counters: DiskCounters)?
     private var readHistory = SampleHistory(capacity: 60)
     private var writeHistory = SampleHistory(capacity: 60)
@@ -53,6 +75,11 @@ public final class DiskModule: MenuBarModule {
             volumes = Self.sorted(Self.readVolumes())
             volumesReadAt = now
             Log.modules.debug("DiskModule volumes=\(self.volumes.count, privacy: .public) [OS-DSK02]")
+        }
+
+        if healthReadAt.map({ Double(now.uptimeNanoseconds &- $0.uptimeNanoseconds) / 1e9 >= Self.healthRefreshSeconds }) ?? true {
+            health = Self.readHealth()
+            healthReadAt = now
         }
 
         // Throughput needs two readings; the first only sets the baseline (graph appears a tick later).
@@ -88,7 +115,7 @@ public final class DiskModule: MenuBarModule {
             title: "\(Self.format(headline.availableBytes)) free",
             graph: graph,
             level: headline.usedFraction,
-            details: Self.detailSections(volumes)
+            details: Self.detailSections(volumes) + Self.healthSections(health)
         )
     }
 
@@ -109,6 +136,52 @@ public final class DiskModule: MenuBarModule {
             DetailRow($0.name, "\(format($0.availableBytes)) free of \(format($0.totalBytes))",
                       color: fullnessColor($0.usedFraction), fraction: $0.usedFraction)
         })]
+    }
+
+    /// One card per drive with SMART data: a verdict, wear as a meter, then the few numbers worth
+    /// knowing. Summarized on purpose; the raw log has dozens of fields.
+    ///
+    /// AIDEV-NOTE: OS-DISK-HEALTH; "Life remaining" = 100 - NVMe "percentage used" (the vendor's
+    /// estimate of rated write endurance consumed). The verdict turns bad on any SMART critical
+    /// warning, media errors, or spare below the drive's own threshold.
+    static func healthSections(_ drives: [DriveHealth]) -> [DetailSection] {
+        drives.map { d in
+            let failing = d.hasWarning || d.mediaErrors > 0 || d.sparePercent < d.spareThresholdPercent
+            let worn = d.lifeRemaining <= 0.1
+            let verdict = failing ? "Failing" : (worn ? "Worn" : "Good")
+            let verdictColor: NSColor = failing ? .systemRed : (worn ? .systemOrange : .systemGreen)
+            var rows = [
+                DetailRow("Health", verdict, color: verdictColor),
+                DetailRow("Life remaining", "\(Int((d.lifeRemaining * 100).rounded()))%",
+                          color: d.lifeRemaining <= 0.1 ? .systemRed : (d.lifeRemaining <= 0.2 ? .systemOrange : .systemGreen),
+                          fraction: d.lifeRemaining),
+                DetailRow("Temperature", String(format: "%.0f°", d.celsius)),
+                DetailRow("Written", format(Int64(min(d.bytesWritten, 9e18)))),
+                DetailRow("Powered on", formatHours(d.powerOnHours)),
+            ]
+            if d.mediaErrors > 0 {
+                rows.insert(DetailRow("Media errors", "\(d.mediaErrors)", color: .systemRed), at: 1)
+            }
+            let title = drives.count > 1 && !d.name.isEmpty ? "Drive health · \(d.name)" : "Drive health"
+            return DetailSection(title: title, rows: rows)
+        }
+    }
+
+    /// "37 h" below two days, then days, then years with one decimal.
+    static func formatHours(_ hours: UInt64) -> String {
+        if hours < 48 { return "\(hours) h" }
+        let days = Double(hours) / 24
+        return days < 365 ? String(format: "%.0f days", days) : String(format: "%.1f years", days / 365)
+    }
+
+    /// Decode one raw SMART log. Data units are 1000 x 512 bytes (NVMe spec).
+    static func decodeHealth(name: String, criticalWarning: UInt8, kelvin: UInt16, spare: UInt8, spareThreshold: UInt8,
+                             percentUsed: UInt8, dataUnitsWritten: UInt64, powerOnHours: UInt64,
+                             mediaErrors: UInt64) -> DriveHealth {
+        DriveHealth(name: name, hasWarning: criticalWarning != 0, celsius: Double(kelvin) - 273.15,
+                    sparePercent: Int(spare), spareThresholdPercent: Int(spareThreshold),
+                    percentUsed: Int(percentUsed), bytesWritten: Double(dataUnitsWritten) * 512_000,
+                    powerOnHours: powerOnHours, mediaErrors: mediaErrors)
     }
 
     /// Blue while there is room, orange from 80% used, red from 90%.
@@ -167,6 +240,24 @@ public final class DiskModule: MenuBarModule {
             total.writeBytes &+= (stats["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0
         }
         return total
+    }
+
+    /// SMART health of every NVMe drive that offers it (Apple's internal SSD does). Empty if none.
+    private static func readHealth() -> [DriveHealth] {
+        var raw = [SKNVMeHealth](repeating: SKNVMeHealth(), count: 8)
+        let count = sk_nvme_copy_health(&raw, Int32(raw.count))
+        guard count >= 0 else {
+            Log.modules.error("DiskModule NVMe SMART lookup failed [OS-DSK04]")
+            return []
+        }
+        return raw.prefix(Int(count)).map { r in
+            let name = withUnsafeBytes(of: r.name) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            return decodeHealth(name: name.trimmingCharacters(in: .whitespaces), criticalWarning: r.critical_warning,
+                                kelvin: r.temperature_kelvin, spare: r.available_spare,
+                                spareThreshold: r.spare_threshold, percentUsed: r.percent_used,
+                                dataUnitsWritten: r.data_units_written, powerOnHours: r.power_on_hours,
+                                mediaErrors: r.media_errors)
+        }
     }
 
     /// Every user-visible mounted volume that reports a capacity. Hidden system volumes (Preboot,
