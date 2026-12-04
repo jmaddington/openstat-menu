@@ -14,6 +14,8 @@ public final class ModuleState: ObservableObject {
     @Published public private(set) var title: String?
     @Published public private(set) var graphValues: [Double] = []
     @Published public private(set) var graphColor: NSColor = .controlAccentColor
+    /// The full latest graph (series, style, legend); graphValues/graphColor mirror its first series.
+    @Published public private(set) var graph: GraphSpec?
     @Published public private(set) var details: [DetailSection] = []
     /// True once the first real sample has landed (modules skip their baseline tick).
     @Published public private(set) var hasSample = false
@@ -27,6 +29,7 @@ public final class ModuleState: ObservableObject {
     public func update(with display: ModuleDisplay) {
         title = display.title
         if let graph = display.graph {
+            self.graph = graph
             graphValues = graph.values
             graphColor = graph.color
         }

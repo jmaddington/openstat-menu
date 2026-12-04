@@ -25,9 +25,11 @@ if let snapshotDir {
     for module in modules { module.detailVisibilityChanged(true) }
 }
 
-// Seed baselines for delta-based readers.
-for module in modules { _ = module.sample() }
-Thread.sleep(forTimeInterval: 1.5)
+// Seed baselines for delta-based readers. Snapshots take extra ticks so history graphs have shape.
+for _ in 0..<(snapshotDir == nil ? 1 : 24) {
+    for module in modules { _ = module.sample() }
+    Thread.sleep(forTimeInterval: snapshotDir == nil ? 1.5 : 0.6)
+}
 
 print("OpenStat probe — live readings on this machine:")
 var anyNil = false

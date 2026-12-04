@@ -25,4 +25,15 @@ final class ModuleStateTests: XCTestCase {
         XCTAssertEqual(state.graphValues, [0.5, 0.6])
         XCTAssertTrue(state.details.isEmpty)
     }
+
+    func testKeepsFullGraphSpecAndLastGraphWhenATickHasNone() {
+        let state = ModuleState(id: "x", displayName: "X")
+        let spec = GraphSpec(values: [0.1, 0.2], color: .systemTeal, secondary: [0.3, 0.4],
+                             secondaryColor: .systemPurple, style: .mirrored,
+                             legend: [BarSegment("Read", "1 MB/s", fraction: 0, color: .systemTeal)])
+        state.update(with: ModuleDisplay(title: "a", graph: spec))
+        XCTAssertEqual(state.graph, spec)
+        state.update(with: ModuleDisplay(title: "b"))
+        XCTAssertEqual(state.graph, spec)
+    }
 }
