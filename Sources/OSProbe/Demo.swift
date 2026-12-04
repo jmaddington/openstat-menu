@@ -41,7 +41,8 @@ enum Demo {
                     process("Xcode", "112%", xcode), process("Safari", "38%", safari),
                     process("Photos", "21%", photos), process("Music", "6.4%", music),
                     process("Terminal", "2.1%", terminal)]),
-                DetailSection(rows: [DetailRow("Load average", "3.12  2.84  2.51"), DetailRow("Uptime", "6d 4h")]),
+                DetailSection(rows: [DetailRow("Load average", "3.12  2.84  2.51"), DetailRow("Uptime", "6d 4h"),
+                                     DetailRow("Thermal pressure", "Normal", color: .systemGreen)]),
             ])
 
         let gpu = ModuleDisplay(
@@ -99,7 +100,13 @@ enum Demo {
             details: [DetailSection(title: "3 volumes", rows: [
                 DetailRow("Macintosh HD", "412 GB free of 1.0 TB", color: .systemBlue, fraction: 0.59),
                 DetailRow("Backup", "310 GB free of 4.0 TB", color: .systemRed, fraction: 0.92),
-                DetailRow("Photos SSD", "380 GB free of 2.0 TB", color: .systemOrange, fraction: 0.81)])])
+                DetailRow("Photos SSD", "380 GB free of 2.0 TB", color: .systemOrange, fraction: 0.81)]),
+                DetailSection(title: "Drive health", rows: [
+                    DetailRow("Health", "Good", color: .systemGreen),
+                    DetailRow("Life remaining", "97%", color: .systemGreen, fraction: 0.97),
+                    DetailRow("Temperature", "34°"),
+                    DetailRow("Written", "21 TB"),
+                    DetailRow("Powered on", "212 days")])])
 
         let all: [(String, String, String, ModuleDisplay)] = [
             ("cpu", "CPU", "cpu", cpu), ("gpu", "GPU", "square.stack.3d.up", gpu),
