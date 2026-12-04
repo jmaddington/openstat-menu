@@ -8,7 +8,7 @@ import SwiftUI
 /// run on the main thread; only `MenuBarModule.sample()` runs on the scheduler's background queue.
 /// Every item is icon-width (StatusIcon: symbol + level bar); the value is in the tooltip and the
 /// dropdown. Click model: LEFT click toggles the module's dropdown; RIGHT (or ctrl) click pops the
-/// small menu (Settings / Launch at Login / Quit).
+/// small menu (About / Settings / Launch at Login / Check for Updates / Quit).
 public final class MenuBarController: NSObject {
     private let statusBar = NSStatusBar.system
     private var items: [String: NSStatusItem] = [:]
@@ -19,6 +19,7 @@ public final class MenuBarController: NSObject {
     private var popover: NSPopover?
     private var popoverModuleID: String?
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
     /// Set by the app when it can update itself; adds Settings > Updates and "Check for Updates…".
     public var updates: UpdateModel?
 
@@ -156,7 +157,8 @@ public final class MenuBarController: NSObject {
                 // Row click: let the module act, then re-sample so the dropdown shows the result.
                 self?.modules.first { $0.id == id }?.perform(action: action)
                 self?.scheduler.runNow(id: id)
-            }
+            },
+            updates: updates
         )
         let hosting = NSHostingController(rootView: view)
         hosting.sizingOptions = .preferredContentSize
@@ -169,6 +171,44 @@ public final class MenuBarController: NSObject {
         popoverModuleID = id
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    // MARK: - Welcome window
+
+    /// Show the first-launch welcome (main thread). `completion` runs after "Get Started" with the
+    /// user's choices already applied.
+    public func showWelcome() {
+        if welcomeWindow == nil {
+            let helper = PrivilegedHelper.shared
+            let view = WelcomeView(
+                items: modules.map { .init(id: $0.id, name: $0.displayName, symbol: $0.symbolName) },
+                isEnabled: { [weak self] in self?.items[$0] != nil },
+                setEnabled: { [weak self] id, on in self?.setEnabled(on, moduleID: id) },
+                helperAvailable: helper.state == .off || helper.state == .needsApproval,
+                finish: { [weak self] launchAtLogin, installHelper in
+                    self?.welcomeWindow?.close()
+                    self?.welcomeWindow = nil
+                    if launchAtLogin { LaunchAtLogin.setEnabled(true) }
+                    if installHelper { helper.setEnabled(true) }
+                    Log.general.info("Welcome finished login=\(launchAtLogin, privacy: .public) helper=\(installHelper, privacy: .public) [OS-CTRL04]")
+                }
+            )
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.isReleasedWhenClosed = false
+            window.center()
+            welcomeWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(nil)
     }
 
     // MARK: - Settings window
@@ -195,6 +235,10 @@ public final class MenuBarController: NSObject {
 
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
+        let about = NSMenuItem(title: "About OpenStat", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
+        menu.addItem(.separator())
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -207,7 +251,8 @@ public final class MenuBarController: NSObject {
         launchItem.state = LaunchAtLogin.isEnabled ? .on : .off
         menu.addItem(launchItem)
         if let updates {
-            let check = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+            let title = updates.availableVersion.map { "Install OpenStat \($0)…" } ?? "Check for Updates…"
+            let check = NSMenuItem(title: title, action: #selector(checkForUpdates), keyEquivalent: "")
             check.target = self
             check.isEnabled = updates.canCheck
             menu.addItem(check)
