@@ -9,6 +9,18 @@ set -euo pipefail
 APP="${1:?usage: sign.sh <app> <identity|->}"
 SIGN_ID="${2:?usage: sign.sh <app> <identity|->}"
 
+# AIDEV-NOTE: OS-UPDATE; sign Sparkle inside-out (XPCs, Autoupdate, Updater.app, framework) BEFORE
+# the app, never --deep. Order and flags follow Sparkle's "Distributing outside Xcode" docs.
+SP="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+if [ -d "$SP" ]; then
+    TS=(); [ "$SIGN_ID" != "-" ] && TS=(--timestamp)
+    codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} "$SP/XPCServices/Installer.xpc"
+    codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} --preserve-metadata=entitlements "$SP/XPCServices/Downloader.xpc"
+    codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} "$SP/Autoupdate"
+    codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} "$SP/Updater.app"
+    codesign -f -s "$SIGN_ID" -o runtime ${TS[@]+"${TS[@]}"} "$APP/Contents/Frameworks/Sparkle.framework"
+fi
+
 if [ "$SIGN_ID" = "-" ]; then
     codesign --force --sign - "$APP"
     echo "Ad-hoc signed (local testing only, not distributable)."
