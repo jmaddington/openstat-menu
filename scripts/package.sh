@@ -37,6 +37,13 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/$APP_NAME.app"
 ln -s /Applications "$STAGE/Applications"
+# AIDEV-NOTE: OS-DMG; the installer window (background, icon size and positions) comes from a
+# committed Finder layout file plus the committed artwork, so this secret-holding step runs no
+# drawing code and no third-party tool. The layout only applies while the volume is named
+# "$APP_NAME" and the files keep these names. Redo both with `make installer-art` (see CLAUDE.md).
+mkdir "$STAGE/.background"
+cp "$ROOT/Resources/dmg/background.tiff" "$STAGE/.background/background.tiff"
+cp "$ROOT/Resources/dmg/DS_Store" "$STAGE/.DS_Store"
 rm -f "$DMG"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
