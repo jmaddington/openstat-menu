@@ -10,11 +10,18 @@ let package = Package(
     products: [
         .executable(name: "OpenStat", targets: ["OpenStat"]),
     ],
+    dependencies: [
+        // AIDEV-NOTE: keep in step with SPARKLE_VERSION in scripts/ci/sparkle-tools.sh (sign_update/appcast).
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+    ],
     targets: [
         .executableTarget(
             name: "OpenStat",
-            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule"],
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            dependencies: ["OpenStatKit", "CPUModule", "MemoryModule", "NetworkModule", "GPUModule", "SensorsModule", "DiskModule",
+                           .product(name: "Sparkle", package: "Sparkle")],
+            swiftSettings: [.swiftLanguageMode(.v5)],
+            // Sparkle.framework is embedded in Contents/Frameworks by scripts/bundle.sh.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         // AIDEV-NOTE: OS-PROBE-PKG; headless end-to-end smoke test — drives every real reader on the
         // host hardware (no GUI / NSStatusItem) and prints titles. `swift run OSProbe`.
