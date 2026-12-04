@@ -84,26 +84,37 @@ func humanizeRate(_ bytesPerSec: Double) -> String {
 /// `graphFloorBytesPerSec` so idle traffic doesn't fill the graph.
 public final class NetworkModule: MenuBarModule {
     public let id = "network"
-    public let displayName = "NET"
+    public let displayName = "Network"
+    public let symbolName = "arrow.up.arrow.down"
     public let sampleInterval: TimeInterval = 2
 
-    /// Minimum sparkline scale (1 MB/s): below this the graph stays proportionally short instead of
-    /// snapping a few idle bytes/sec to full height.
-    private static let graphFloorBytesPerSec: Double = 1_000_000
+    /// Minimum graph scale (100 KB/s per direction): below this the bars stay proportionally short
+    /// instead of snapping a few idle bytes/sec to full height.
+    private static let graphFloorBytesPerSec: Double = 100_000
 
-    private var history = SampleHistory(capacity: 30)
+    /// Two minutes of download / upload rates, mirrored around the graph's centre line.
+    private var downHistory = SampleHistory(capacity: 60)
+    private var upHistory = SampleHistory(capacity: 60)
+    /// BSD name → System Settings name ("en0" → "Wi-Fi"); filled lazily, on the sampling queue only.
+    private var serviceNames: [String: String] = [:]
 
     /// Previous cumulative counters; nil until the first successful read establishes a baseline.
     private var previousCounters: InterfaceCounters?
+    private var previousAt: DispatchTime?
 
     public init() {}
 
     public func sample() -> ModuleDisplay? {
-        guard let current = Self.readInterfaceCounters() else {
+        guard let read = Self.readInterfaceCounters() else {
             Log.modules.error("NetworkModule sample skipped: interface counters unavailable [OS-NET01]")
             return nil
         }
-        defer { previousCounters = current }
+        let (current, interfaceLabel) = read
+        // AIDEV-NOTE: measure the real gap — opening the dropdown fires an extra, early sample, so
+        // assuming the nominal period would under-report that tick.
+        let now = DispatchTime.now()
+        let elapsed = previousAt.map { Double(now.uptimeNanoseconds &- $0.uptimeNanoseconds) / 1e9 } ?? sampleInterval
+        defer { previousCounters = current; previousAt = now }
 
         guard let previous = previousCounters else {
             Log.modules.debug("NetworkModule establishing first-sample baseline [OS-NET02]")
@@ -111,23 +122,76 @@ public final class NetworkModule: MenuBarModule {
         }
 
         guard let throughput = computeThroughput(previous: previous, current: current,
-                                                  interval: sampleInterval) else {
-            // interval <= 0 — shouldn't happen with the fixed 2 s period, but honor the guard.
+                                                  interval: elapsed) else {
+            // interval <= 0 — shouldn't happen with a monotonic clock, but honor the guard.
             return nil
         }
 
-        history.push(throughput.totalBytesPerSec)
-        let scale = Swift.max(history.values.max() ?? 0, Self.graphFloorBytesPerSec)
+        downHistory.push(throughput.downBytesPerSec)
+        upHistory.push(throughput.upBytesPerSec)
+        let peakDown = downHistory.values.max() ?? 0, peakUp = upHistory.values.max() ?? 0
+        let scale = Swift.max(peakDown, peakUp, Self.graphFloorBytesPerSec)
 
-        let title = "↓\(humanizeRate(throughput.downBytesPerSec)) ↑\(humanizeRate(throughput.upBytesPerSec))"
+        // Header + tooltip headline: just the combined rate; the graph legend splits down/up.
+        let title = humanizeRate(throughput.totalBytesPerSec)
         Log.modules.debug(
             "NetworkModule down=\(throughput.downBytesPerSec, format: .fixed(precision: 0)) up=\(throughput.upBytesPerSec, format: .fixed(precision: 0)) B/s [OS-NET03]"
         )
 
+        var rows = [DetailRow("Interface", interfaceTitle(interfaceLabel))]
+        let addresses = Self.ipv4Addresses(ofInterface: interfaceLabel)
+        if !addresses.isEmpty {
+            rows.append(DetailRow(addresses.count == 1 ? "IP address" : "IP addresses",
+                                  addresses.joined(separator: ", ")))
+        }
+        rows.append(DetailRow("Peak, last 2 min", "↓ \(humanizeRate(peakDown))  ↑ \(humanizeRate(peakUp))"))
+
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: scale), color: .systemTeal)
+            graph: GraphSpec(
+                values: upHistory.normalized(max: scale), color: .systemIndigo,
+                secondary: downHistory.normalized(max: scale), secondaryColor: .systemTeal,
+                style: .mirrored,
+                legend: [
+                    BarSegment("Upload", humanizeRate(throughput.upBytesPerSec), fraction: 0, color: .systemIndigo),
+                    BarSegment("Download", humanizeRate(throughput.downBytesPerSec), fraction: 0, color: .systemTeal),
+                ]),
+            level: Swift.min(1, throughput.totalBytesPerSec / Swift.max(scale, 1)),
+            details: [DetailSection(rows: rows)]
         )
+    }
+
+    /// "Wi-Fi (en0)" when the BSD name maps to a network service, else the label unchanged.
+    private func interfaceTitle(_ bsdName: String) -> String {
+        if serviceNames[bsdName] == nil {
+            for interface in (SCNetworkInterfaceCopyAll() as? [SCNetworkInterface]) ?? [] {
+                if let bsd = SCNetworkInterfaceGetBSDName(interface) as String?,
+                   let name = SCNetworkInterfaceGetLocalizedDisplayName(interface) as String? {
+                    serviceNames[bsd] = name
+                }
+            }
+            if serviceNames[bsdName] == nil { serviceNames[bsdName] = "" }   // remember the miss
+        }
+        guard let name = serviceNames[bsdName], !name.isEmpty else { return bsdName }
+        return "\(name) (\(bsdName))"
+    }
+
+    /// IPv4 addresses assigned to one interface (local addresses only; nothing leaves the machine).
+    private static func ipv4Addresses(ofInterface bsdName: String) -> [String] {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return [] }
+        defer { freeifaddrs(head) }
+        var result: [String] = []
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let address = entry.pointee.ifa_addr, address.pointee.sa_family == sa_family_t(AF_INET),
+                  String(cString: entry.pointee.ifa_name) == bsdName else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count),
+                           nil, 0, NI_NUMERICHOST) == 0 {
+                result.append(String(cString: host))
+            }
+        }
+        return result
     }
 
     // MARK: - System readers (syscalls; not unit-tested directly)
@@ -140,7 +204,8 @@ public final class NetworkModule: MenuBarModule {
     /// header for length/type/flags/index and only reinterpret RTM_IFINFO2 records as `if_msghdr2`.
     /// Copied out with `memcpy` (not `.pointee`) because record offsets aren't 8-byte aligned and
     /// `if_data64` holds UInt64 fields.
-    private static func readInterfaceCounters() -> InterfaceCounters? {
+    /// Also returns a display label: the primary interface name, or "All interfaces" for the fallback.
+    private static func readInterfaceCounters() -> (InterfaceCounters, String)? {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
 
         var len = 0
@@ -204,11 +269,11 @@ public final class NetworkModule: MenuBarModule {
             return nil
         }
 
-        if primaryName != nil, foundPrimary {
-            return primary
+        if let primaryName, foundPrimary {
+            return (primary, primaryName)
         }
         // No resolvable primary (e.g. offline / no default IPv4 route) — sum all non-loopback links.
-        return allNonLoopback
+        return (allNonLoopback, "All interfaces")
     }
 
     /// Name of the primary (default-route) interface via SCDynamicStore, e.g. "en0". nil when

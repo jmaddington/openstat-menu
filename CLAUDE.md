@@ -62,10 +62,28 @@ make run        # swift run OpenStat (needs a GUI session)
 ```
 
 **Toolchain gotcha (important):** the *selected* developer dir on the dev box is Command Line
-Tools, which has **no XCTest**. Full Xcode IS installed at `/Applications/Xcode.app`, so tests run
-via `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` — the `Makefile` wraps
-this. Plain `swift test` fails with "no such module 'XCTest'". `swift build`/`swift run` work with
-either toolchain. CI (GitHub macOS runners) has Xcode selected, so it runs `swift test` directly.
+Tools, which has **no XCTest** and **no SwiftUIMacros plugin** (`@State` is a macro in the macOS 26+
+SDK). Full Xcode IS installed at `/Applications/Xcode.app`, so the `Makefile` exports
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` for every target and `scripts/bundle.sh`
+does the same. Plain `swift build`/`swift test` with CLT fail. CI (GitHub macOS runners) has Xcode
+selected, so it runs `swift build`/`swift test` directly.
+
+**Headless UI check:** `swift run OSProbe --snapshot DIR` (with DEVELOPER_DIR set) renders the
+menu-bar icon strip and every module's dropdown, light + dark, to PNGs from live readings (with
+detail-only content such as top processes switched on). No menu bar needed. LOOK at these after any
+UI change.
+
+## Release (signed + notarized, automatic)
+
+- **CI:** push a `vX.Y.Z` tag on a commit that is on `main` → `.github/workflows/release.yml` tests,
+  builds, Developer-ID signs, notarizes + staples `OpenStat-X.Y.Z.dmg`, and publishes a GitHub Release.
+  `build` has no secrets; `sign` holds them (`release` environment); `publish` alone can write.
+- **Secrets (one-time, real Terminal, it prompts):**
+  `scripts/ci/set-release-secrets.sh <DeveloperID.p12> ~/.appstoreconnect/private_keys/AuthKey_B2YL6DZ8DW.p8`
+  (same Developer ID + notary key as Afterimage/Murmur).
+- **Local:** `DEVELOPER_ID="Developer ID Application: … (9922U2YSY3)" scripts/notarize.sh` uses the
+  `notary` keychain profile. Pipeline = `bundle.sh` → `sign.sh` → `package.sh` (refuses to skip
+  notarization unless `NOTARIZE=0`).
 
 ## Architecture Overview
 
@@ -73,9 +91,13 @@ Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring 
 
 - `OpenStatKit` — shared contract + infra: `MenuBarModule` protocol (`sample() -> ModuleDisplay?`,
   called off-main), `SamplingScheduler` (background `DispatchSourceTimer` per module),
-  `MenuBarController` (owns one `NSStatusItem` per module, applies displays on the main thread),
-  `GraphRenderer` (sparklines), `SampleHistory`, `Log`.
-- `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` — one library
+  `MenuBarController` (owns one `NSStatusItem` per module, applies displays on the main thread;
+  left-click = SwiftUI dropdown, right-click = menu; runtime show/hide via `setEnabled`),
+  `StatusIcon` (the icon-width menu-bar glyph: SF Symbol + level bar, template image),
+  `ModuleState` (observable latest display per module), `DetailViews`/`SettingsView` (SwiftUI),
+  `ProcessSampler` (per-process CPU time + physical footprint for "Top processes"),
+  `DetailSnapshot` (offscreen PNGs), `SampleHistory`, `Log`.
+- `CPUModule` / `GPUModule` / `MemoryModule` / `NetworkModule` / `SensorsModule` / `DiskModule` — one library
   target per metric; each implements a real syscall reader behind a **pure, unit-tested math seam**.
 - `SensorKitC` — C bridge exposing the private IOHID + AppleSMC temperature symbols to Swift
   (undeclared in public SDK headers); all CF/IOKit lifetimes are released inside the `.c`.
@@ -89,9 +111,26 @@ Detailed API/technique references live in `docs/` (`metrics-apis.md`, `sensors-g
 sandboxed** and can't ship on the Mac App Store (Developer-ID-notarized + Homebrew cask instead).
 None of the five metrics need root.
 
+## UI rules (user decisions, 2026-12-02)
+
+- **Menu bar:** every item is ONE icon wide (`StatusIcon`). No text, no sparklines in the bar; the
+  value goes in the tooltip and the dropdown.
+- **Dropdowns:** compact (272 pt wide, aim under ~420 pt tall — must fit a laptop screen). Every
+  block is a rounded card. Modules describe content only: a `GraphSpec` history (`.area` line, or
+  two-series bars `.stacked` / `.mirrored`, with a legend), a stacked `BarSegment` bar for shares of
+  a whole (memory), a `MeterCell` strip (CPU cores), meter rows (`DetailRow.fraction`) for levels
+  (temps, volumes, swap), plain rows for lists (`iconPath` adds the app icon). Summarize; never
+  dump raw data (e.g. one row per temperature device, not per sensor).
+- **Reference (2026-12-04):** user benchmarks against iStat Menus' dropdowns for information
+  density. Match the usefulness, not the look. Nothing may call outside services (no public-IP lookup).
+- **Top processes** (CPU, Memory): scanned only while the dropdown is open
+  (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
+  user's processes are readable without root.
+
 ## Conventions & Patterns
 
-- **Per-module pattern:** blocking syscalls in `sample()` (off-main); factor the derivation into a
+- **Per-module pattern:** blocking syscalls in `sample()` (off-main); popover content goes in
+  `ModuleDisplay.details` (`DetailSection`/`DetailRow`), so modules never touch UI; factor the derivation into a
   pure `static func` / free function that is unit-tested (delta math, decode, filters). First
   sample that lacks a baseline returns `nil` (no bogus reading). Free kernel buffers on every path.
 - **Logging:** every logger line ends with a unique grepable `[OS-XXXnn]` code. No emoji.

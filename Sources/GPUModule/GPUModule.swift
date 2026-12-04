@@ -13,9 +13,10 @@ import OpenStatKit
 public final class GPUModule: MenuBarModule {
     public let id = "gpu"
     public let displayName = "GPU"
+    public let symbolName = "square.stack.3d.up"
     public let sampleInterval: TimeInterval = 2
 
-    private var history = SampleHistory(capacity: 30)
+    private var history = SampleHistory(capacity: 60)
 
     /// Guards the "no GPU utilization on this hardware" log so it fires once, not every tick.
     private var loggedNoUtilization = false
@@ -36,8 +37,16 @@ public final class GPUModule: MenuBarModule {
         Log.modules.debug("GPUModule sample \(title, privacy: .public) [OS-GPU06]")
         return ModuleDisplay(
             title: title,
-            graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple)
+            graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple),
+            details: [DetailSection(title: "Last 2 minutes", rows: [
+                DetailRow("Peak", "\(Int((history.values.max() ?? percent).rounded()))%"),
+                DetailRow("Average", "\(Int(Self.mean(history.values).rounded()))%"),
+            ])]
         )
+    }
+
+    private static func mean(_ values: [Double]) -> Double {
+        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
     }
 
     // MARK: - Utilization extraction (pure, unit-tested)

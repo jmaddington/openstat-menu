@@ -78,6 +78,14 @@ enum MemoryPressure: Equatable {
         }
     }
 
+    var label: String {
+        switch self {
+        case .normal: return "Normal"
+        case .warning: return "Warning"
+        case .critical: return "Critical"
+        }
+    }
+
     var color: NSColor {
         switch self {
         case .normal: return .systemGreen
@@ -95,19 +103,25 @@ enum MemoryPressure: Equatable {
 /// no entitlement). See docs/metrics-apis.md §2.
 public final class MemoryModule: MenuBarModule {
     public let id = "memory"
-    public let displayName = "MEM"
+    public let displayName = "Memory"
+    public let symbolName = "memorychip"
+
+    private static let topProcessCount = 5
+    private let detailVisible = AtomicFlag()
+
+    public func detailVisibilityChanged(_ visible: Bool) { detailVisible.set(visible) }
     public let sampleInterval: TimeInterval = 3
 
-    private var history = SampleHistory(capacity: 30)
+    private var history = SampleHistory(capacity: 60)
 
-    // AIDEV-NOTE: ByteCountFormatter isn't thread-safe for concurrent use, but sample() runs on a
-    // single serial background queue per module, so one shared formatter is safe here.
-    private static let byteFormatter: ByteCountFormatter = {
-        let f = ByteCountFormatter()
-        f.allowedUnits = [.useGB, .useMB]
-        f.countStyle = .memory
-        return f
-    }()
+    /// Short binary-unit size for the dropdown, e.g. "29.9 GB", "512 MB" (RAM is sold in GiB, and
+    /// one decimal keeps the two-column legend from truncating).
+    static func formatBytes(_ bytes: UInt64) -> String {
+        let gb = Double(bytes) / 1_073_741_824
+        if gb >= 100 || (gb >= 1 && gb == gb.rounded()) { return String(format: "%.0f GB", gb) }
+        if gb >= 1 { return String(format: "%.1f GB", gb) }
+        return String(format: "%.0f MB", Double(bytes) / 1_048_576)
+    }
 
     public init() {}
 
@@ -123,14 +137,41 @@ public final class MemoryModule: MenuBarModule {
 
         history.push(usage.usedFraction)
 
-        let title = Self.byteFormatter.string(fromByteCount: Int64(clamping: usage.usedBytes))
+        let fmt = Self.formatBytes
         Log.modules.debug(
             "MemoryModule used=\(usage.usedBytes) total=\(total) frac=\(usage.usedFraction, format: .fixed(precision: 3)) pressure=\(String(describing: pressure), privacy: .public) [OS-MEM06]"
         )
 
+        func share(_ bytes: UInt64) -> Double { total > 0 ? Double(bytes) / Double(total) : 0 }
+        var details = [DetailSection(
+            title: "\(fmt(usage.usedBytes)) of \(fmt(usage.totalBytes))",
+            bar: [
+                BarSegment("App", fmt(usage.appBytes), fraction: share(usage.appBytes), color: .systemBlue),
+                BarSegment("Wired", fmt(usage.wiredBytes), fraction: share(usage.wiredBytes), color: .systemOrange),
+                BarSegment("Compressed", fmt(usage.compressedBytes), fraction: share(usage.compressedBytes), color: .systemPurple),
+                BarSegment("Free", fmt(usage.freeBytes), fraction: 0, color: .tertiaryLabelColor),
+            ],
+            rows: [DetailRow("Pressure", pressure.label, color: pressure.color)]
+        )]
+        if let swap = Self.readSwap(), swap.total > 0 {
+            details.append(DetailSection(rows: [DetailRow(
+                "Swap", "\(fmt(swap.used)) of \(fmt(swap.total))",
+                color: .systemBlue, fraction: Double(swap.used) / Double(swap.total))]))
+        }
+        // AIDEV-NOTE: OS-MEM-TOP; physical footprint (Activity Monitor's "Memory": excludes shared
+        // pages), current user's processes only, scanned only while the dropdown is open.
+        if detailVisible.get() {
+            let top = ProcessSampler.topMemory(ProcessSampler.snapshot(), limit: Self.topProcessCount)
+            details.append(DetailSection(title: "Top processes", rows: top.map {
+                DetailRow(ProcessSampler.name(of: $0.pid), fmt($0.bytes),
+                          iconPath: ProcessSampler.iconPath(of: $0.pid))
+            }))
+        }
+
         return ModuleDisplay(
-            title: title,
-            graph: GraphSpec(values: history.normalized(max: 1), color: pressure.color)
+            title: "\(Int((usage.usedFraction * 100).rounded()))%",
+            graph: GraphSpec(values: history.normalized(max: 1), color: pressure.color),
+            details: details
         )
     }
 
@@ -183,6 +224,14 @@ public final class MemoryModule: MenuBarModule {
             return 0
         }
         return size
+    }
+
+    /// Swap file usage via `sysctl vm.swapusage`. nil on failure; total is 0 until macOS first swaps.
+    private static func readSwap() -> (used: UInt64, total: UInt64)? {
+        var usage = xsw_usage()
+        var len = MemoryLayout<xsw_usage>.size
+        guard sysctlbyname("vm.swapusage", &usage, &len, nil, 0) == 0 else { return nil }
+        return (usage.xsu_used, usage.xsu_total)
     }
 
     /// Current memory-pressure level via `sysctl kern.memorystatus_vm_pressure_level`.
