@@ -26,9 +26,9 @@ public final class Preferences {
         defaults.set(enabled, forKey: enabledKey(moduleID))
     }
 
-    /// True once the first-run question about the administrator helper has been asked.
-    public var helperPrompted: Bool {
-        get { defaults.bool(forKey: "helper.prompted") }
-        set { defaults.set(newValue, forKey: "helper.prompted") }
+    /// True once the first-launch welcome window has been shown.
+    public var welcomeShown: Bool {
+        get { defaults.bool(forKey: "welcome.shown") }
+        set { defaults.set(newValue, forKey: "welcome.shown") }
     }
 }

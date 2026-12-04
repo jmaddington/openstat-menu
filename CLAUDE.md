@@ -191,6 +191,12 @@ None of the metrics need root; the optional helper only widens the process lists
 - **Clickable rows (2026-12-04):** `DetailRow.actionID` makes a row a button; the click goes to
   `MenuBarModule.perform(action:)` on the main thread and the module is re-sampled at once.
   `DetailRow.selected` draws the checkmark. Sound (output/input quick select) is the first user.
+- **Welcome window (2026-12-04):** `WelcomeView`, shown once on first launch (or with the
+  `--welcome` launch argument, e.g. `open build/OpenStat.app --args --welcome`): pick items (applied
+  live), open at login, optional helper (both applied on "Get Started"). Right-click menu has About.
+- **Update reminders:** a scheduled update found in the background does not pop a window; `Updater`
+  publishes `UpdateModel.availableVersion`, shown as a pill above the dropdown footer and as the
+  menu item "Install OpenStat X…". Not yet seen live (needs a reachable feed with a newer build).
 - **Top processes** (CPU, Memory): scanned only while the dropdown is open
   (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
   user's processes are readable without root.

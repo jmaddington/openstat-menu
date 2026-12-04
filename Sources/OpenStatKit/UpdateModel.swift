@@ -9,6 +9,9 @@ public final class UpdateModel: ObservableObject {
     /// "0.2.1 (7)": marketing version and build number of the running copy.
     public let version: String
     @Published public var canCheck = false
+    /// Version of an update that was found in the background and is waiting for the user ("0.4.0"),
+    /// nil otherwise. Drives the "Update available" pill in the dropdowns and the menu item.
+    @Published public var availableVersion: String?
     @Published public var automaticallyChecks: Bool {
         didSet { if automaticallyChecks != oldValue { setAutomaticallyChecks(automaticallyChecks) } }
     }
