@@ -115,10 +115,14 @@ None of the five metrics need root.
 
 - **Menu bar:** every item is ONE icon wide (`StatusIcon`). No text, no sparklines in the bar; the
   value goes in the tooltip and the dropdown.
-- **Dropdowns:** compact (272 pt wide, aim under ~320 pt tall — must fit a laptop screen). Modules
-  describe content only: a stacked `BarSegment` bar for shares of a whole (CPU, memory), meter rows
-  (`DetailRow.fraction`) for levels (temps, volumes), plain rows for lists. Summarize; never dump
-  raw data (e.g. one row per temperature device, not per sensor).
+- **Dropdowns:** compact (272 pt wide, aim under ~420 pt tall — must fit a laptop screen). Every
+  block is a rounded card. Modules describe content only: a `GraphSpec` history (`.area` line, or
+  two-series bars `.stacked` / `.mirrored`, with a legend), a stacked `BarSegment` bar for shares of
+  a whole (memory), a `MeterCell` strip (CPU cores), meter rows (`DetailRow.fraction`) for levels
+  (temps, volumes, swap), plain rows for lists (`iconPath` adds the app icon). Summarize; never
+  dump raw data (e.g. one row per temperature device, not per sensor).
+- **Reference (2026-12-04):** user benchmarks against iStat Menus' dropdowns for information
+  density. Match the usefulness, not the look. Nothing may call outside services (no public-IP lookup).
 - **Top processes** (CPU, Memory): scanned only while the dropdown is open
   (`detailVisibilityChanged`); memory = physical footprint (not shared/resident); only the current
   user's processes are readable without root.
