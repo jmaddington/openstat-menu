@@ -40,8 +40,25 @@ let package = Package(
             dependencies: ["SoundModule", "OpenStatKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // AIDEV-NOTE: OS-HELPER; the optional root helper and what it shares with the app. Foundation
+        // only: the helper must not link AppKit/SwiftUI.
+        .target(
+            name: "HelperShared",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .executableTarget(
+            name: "OpenStatHelper",
+            dependencies: ["HelperShared"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "HelperSharedTests",
+            dependencies: ["HelperShared"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .target(
             name: "OpenStatKit",
+            dependencies: ["HelperShared"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
