@@ -6,7 +6,7 @@
 DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 export DEVELOPER_DIR
 
-.PHONY: build test run probe clean
+.PHONY: build test run probe clean icon
 
 build:
 	swift build
@@ -24,3 +24,8 @@ probe:
 
 clean:
 	swift package clean
+
+# Redraw Resources/AppIcon.icns from scripts/make-icon.swift (the icon is code; commit the result).
+icon:
+	swift scripts/make-icon.swift build/AppIcon.iconset
+	iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns

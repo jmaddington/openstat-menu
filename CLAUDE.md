@@ -73,6 +73,9 @@ menu-bar icon strip and every module's dropdown, light + dark, to PNGs from live
 detail-only content such as top processes switched on). No menu bar needed. LOOK at these after any
 UI change.
 
+**App icon:** drawn by `scripts/make-icon.swift` (dark plate, five level bars, live trace). Edit the
+script and run `make icon`; commit the regenerated `Resources/AppIcon.icns`.
+
 ## Release (signed + notarized, automatic)
 
 - **CI:** push a `vX.Y.Z` tag on a commit that is on `main` → `.github/workflows/release.yml` tests,
