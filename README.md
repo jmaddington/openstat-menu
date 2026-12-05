@@ -55,8 +55,6 @@ compact dropdown; right-click for Settings, Launch at Login and Quit.
 - **Administrator access is optional.** Everything works without it. If you want the process lists to
   include system processes, turn on the helper in Settings; it only reads usage figures.
 - **Updates itself.** New releases install through Sparkle, and every update is signature-checked.
-- **No admin password.** No helper tool, no root. Process lists therefore show your own apps, not
-  system daemons.
 - **Light.** Samples every two to three seconds off the main thread; process lists are scanned only
   while a dropdown is open.
 - **Yours to arrange.** Turn any item off in Settings; hold ⌘ and drag to reorder them.
