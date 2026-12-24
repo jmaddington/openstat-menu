@@ -12,8 +12,8 @@ public struct Readout: Equatable {
     public let name: String
     /// Short prefix in the bar when values are labelled by name, e.g. "CPU".
     public let label: String
-    /// The widest text this value normally takes. Its width is reserved so the menu bar doesn't
-    /// shuffle on every tick. nil → use the text's own width (device names and the like).
+    /// The widest text this value commonly takes ("88%", not "100%"). Its width is reserved so the
+    /// menu bar doesn't shuffle on every tick; a rare wider text just takes more room. nil → use the text's own width (device names and the like).
     public let widest: String?
     /// False when the text identifies itself ("↓ 4.1 MB/s"), so the combined item needs no icon for it.
     public let needsIcon: Bool

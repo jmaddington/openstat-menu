@@ -25,7 +25,7 @@ public final class SoundModule: MenuBarModule {
     public let symbolName = "speaker.wave.2"
     public let sampleInterval: TimeInterval = 2
     public let readouts = [
-        Readout("volume", name: "Volume", label: "Vol", widest: "100%"),
+        Readout("volume", name: "Volume", label: "Vol", widest: "88%"),
         Readout("output", name: "Sound output device", label: "Out"),
         Readout("input", name: "Sound input device", label: "In"),
     ]

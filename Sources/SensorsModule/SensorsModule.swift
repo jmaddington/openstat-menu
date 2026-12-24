@@ -15,7 +15,7 @@ public final class SensorsModule: MenuBarModule {
     public let symbolName = "thermometer.medium"
     public let sampleInterval: TimeInterval = 5
     public let readouts = SensorsModule.barCategories.map {
-        Readout($0.rawValue, name: "\($0.label) temperature", label: $0.label, widest: "100°")
+        Readout($0.rawValue, name: "\($0.label) temperature", label: $0.label, widest: "88°")
     }
 
     /// Devices offered as menu-bar values, headline first (saved by raw value; see `Readout`).

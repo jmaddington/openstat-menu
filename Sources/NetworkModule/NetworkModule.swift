@@ -88,9 +88,9 @@ public final class NetworkModule: MenuBarModule {
     public let symbolName = "arrow.up.arrow.down"
     public let sampleInterval: TimeInterval = 2
     public let readouts = [
-        Readout("total", name: "Network traffic (both ways)", label: "Net", widest: "888 MB/s"),
-        Readout("down", name: "Download", label: "Net", widest: "↓ 888 MB/s", needsIcon: false),
-        Readout("up", name: "Upload", label: "Net", widest: "↑ 888 MB/s", needsIcon: false),
+        Readout("total", name: "Network traffic (both ways)", label: "Net", widest: "888 KB/s"),
+        Readout("down", name: "Download", label: "Net", widest: "↓ 888 KB/s", needsIcon: false),
+        Readout("up", name: "Upload", label: "Net", widest: "↑ 888 KB/s", needsIcon: false),
     ]
 
     /// Minimum graph scale (100 KB/s per direction): below this the bars stay proportionally short

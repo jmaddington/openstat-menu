@@ -112,7 +112,7 @@ public final class MemoryModule: MenuBarModule {
     public func detailVisibilityChanged(_ visible: Bool) { detailVisible.set(visible) }
     public let sampleInterval: TimeInterval = 3
     public let readouts = [
-        Readout("percent", name: "Memory used (%)", label: "Mem", widest: "100%"),
+        Readout("percent", name: "Memory used (%)", label: "Mem", widest: "88%"),
         Readout("used", name: "Memory used (GB)", label: "Mem", widest: "88.8 GB"),
         Readout("free", name: "Memory free", label: "Free", widest: "88.8 GB"),
         Readout("pressure", name: "Memory pressure", label: "Pressure", widest: "Normal"),
