@@ -26,6 +26,8 @@ public final class MenuBarController: NSObject {
     private var popover: NSPopover?
     private var popoverModuleID: String?
     private var popoverTabs: DetailTabs?
+    /// Which module's dropdown closed last, and when (system uptime).
+    private var lastClosed: (id: String, at: TimeInterval)?
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
     /// Set by the app when it can update itself; adds Settings > Updates and "Check for Updates…".
@@ -230,6 +232,10 @@ public final class MenuBarController: NSObject {
             let wasSame = popoverModuleID == id
             popover.close()
             if wasSame { return }
+        } else if let lastClosed, lastClosed.id == id, lastClosed.at >= Self.lastMouseDown() - 0.05 {
+            // AIDEV-NOTE: OS-CTRL-TOGGLE; a transient popover may close itself on this very click's
+            // mouse-down, before the action (sent on mouse-up) runs. Reopening would undo the toggle.
+            return
         }
         guard states[id] != nil else { return }
         let model = DetailTabs(states: modules.compactMap { states[$0.id] }, selectedID: id)
@@ -259,6 +265,12 @@ public final class MenuBarController: NSObject {
         lookAt(id)
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: rect, of: button, preferredEdge: .minY)
+    }
+
+    /// System uptime of the latest press of the left mouse button.
+    private static func lastMouseDown() -> TimeInterval {
+        ProcessInfo.processInfo.systemUptime
+            - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
     }
 
     /// Record which module the open dropdown shows (nil = closed). The module is told someone is
@@ -379,6 +391,7 @@ extension MenuBarController: NSPopoverDelegate {
         if (notification.object as? NSPopover) === popover {
             popover = nil
             popoverTabs = nil
+            lastClosed = popoverModuleID.map { ($0, ProcessInfo.processInfo.systemUptime) }
             lookAt(nil)
         }
     }
