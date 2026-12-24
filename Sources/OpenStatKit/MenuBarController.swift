@@ -26,8 +26,8 @@ public final class MenuBarController: NSObject {
     private var popover: NSPopover?
     private var popoverModuleID: String?
     private var popoverTabs: DetailTabs?
-    /// Which module's dropdown closed last, and when (system uptime).
-    private var lastClosed: (id: String, at: TimeInterval)?
+    /// Watch for reasons to close the open dropdown (see `watchForDismissal`).
+    private var dismissMonitors: [Any] = []
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
     /// Set by the app when it can update itself; adds Settings > Updates and "Check for Updates…".
@@ -232,10 +232,6 @@ public final class MenuBarController: NSObject {
             let wasSame = popoverModuleID == id
             popover.close()
             if wasSame { return }
-        } else if let lastClosed, lastClosed.id == id, lastClosed.at >= Self.lastMouseDown() - 0.05 {
-            // AIDEV-NOTE: OS-CTRL-TOGGLE; a transient popover may close itself on this very click's
-            // mouse-down, before the action (sent on mouse-up) runs. Reopening would undo the toggle.
-            return
         }
         guard states[id] != nil else { return }
         let model = DetailTabs(states: modules.compactMap { states[$0.id] }, selectedID: id)
@@ -256,7 +252,7 @@ public final class MenuBarController: NSObject {
         let hosting = NSHostingController(rootView: view)
         hosting.sizingOptions = .preferredContentSize
         let popover = NSPopover()
-        popover.behavior = .transient
+        popover.behavior = .applicationDefined   // closed by watchForDismissal
         popover.animates = false
         popover.contentViewController = hosting
         popover.delegate = self
@@ -265,12 +261,50 @@ public final class MenuBarController: NSObject {
         lookAt(id)
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: rect, of: button, preferredEdge: .minY)
+        watchForDismissal()
     }
 
-    /// System uptime of the latest press of the left mouse button.
-    private static func lastMouseDown() -> TimeInterval {
-        ProcessInfo.processInfo.systemUptime
-            - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+    /// Close the dropdown on a click elsewhere, Esc, or a switch to another app.
+    ///
+    /// AIDEV-NOTE: OS-CTRL-DISMISS; does the job of `.transient` by hand. A transient popover also
+    /// reacts to clicks on our own items: on macOS 27 it then either swallowed the click (another
+    /// value didn't open) or closed just before the click's action, which opened it again. Clicks on
+    /// our items are left to `statusItemClicked` alone.
+    private func watchForDismissal() {
+        stopWatchingForDismissal()
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let elsewhere = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.dismissUnlessOnOwnItem()
+        }
+        let inApp = NSEvent.addLocalMonitorForEvents(matching: clicks.union(.keyDown)) { [weak self] event in
+            guard let self, let popover = self.popover else { return event }
+            if event.type == .keyDown {
+                guard event.keyCode == 53 else { return event }   // Esc
+                popover.close()
+                return nil
+            }
+            if event.window !== popover.contentViewController?.view.window { self.dismissUnlessOnOwnItem() }
+            return event
+        }
+        dismissMonitors = [elsewhere, inApp].compactMap { $0 }
+        NotificationCenter.default.addObserver(self, selector: #selector(appResignedActive),
+                                               name: NSApplication.didResignActiveNotification, object: nil)
+    }
+
+    private func stopWatchingForDismissal() {
+        dismissMonitors.forEach(NSEvent.removeMonitor)
+        dismissMonitors = []
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+    }
+
+    @objc private func appResignedActive() {
+        // With a button down this may be a click on one of our items; otherwise it's an app switch.
+        if NSEvent.pressedMouseButtons == 0 { popover?.close() } else { dismissUnlessOnOwnItem() }
+    }
+
+    private func dismissUnlessOnOwnItem() {
+        let own = (Array(items.values) + [combinedItem].compactMap { $0 }).compactMap { $0.button?.window?.frame }
+        if !own.contains(where: { $0.contains(NSEvent.mouseLocation) }) { popover?.close() }
     }
 
     /// Record which module the open dropdown shows (nil = closed). The module is told someone is
@@ -391,7 +425,7 @@ extension MenuBarController: NSPopoverDelegate {
         if (notification.object as? NSPopover) === popover {
             popover = nil
             popoverTabs = nil
-            lastClosed = popoverModuleID.map { ($0, ProcessInfo.processInfo.systemUptime) }
+            stopWatchingForDismissal()
             lookAt(nil)
         }
     }
