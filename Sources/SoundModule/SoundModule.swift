@@ -24,6 +24,11 @@ public final class SoundModule: MenuBarModule {
     public let displayName = "Sound"
     public let symbolName = "speaker.wave.2"
     public let sampleInterval: TimeInterval = 2
+    public let readouts = [
+        Readout("volume", name: "Volume", label: "Vol", widest: "100%"),
+        Readout("output", name: "Sound output device", label: "Out"),
+        Readout("input", name: "Sound input device", label: "In"),
+    ]
 
     public init() {}
 
@@ -33,8 +38,13 @@ public final class SoundModule: MenuBarModule {
         let input = Self.defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
         let volume = output.flatMap(Self.outputVolume)
         let muted = output.map(Self.isMuted) ?? false
+        let title = Self.title(volume: volume, muted: muted)
+        var readings = ["volume": title]
+        readings["output"] = devices.first { $0.id == output }?.name
+        readings["input"] = devices.first { $0.id == input }?.name
         return ModuleDisplay(
-            title: Self.title(volume: volume, muted: muted),
+            title: title,
+            readings: readings,
             level: muted ? 0 : (volume ?? 0),
             details: Self.sections(devices: devices, output: output, input: input, volume: volume, muted: muted)
         )

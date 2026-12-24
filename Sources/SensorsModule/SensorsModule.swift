@@ -14,6 +14,12 @@ public final class SensorsModule: MenuBarModule {
     public let displayName = "Temperature"
     public let symbolName = "thermometer.medium"
     public let sampleInterval: TimeInterval = 5
+    public let readouts = SensorsModule.barCategories.map {
+        Readout($0.rawValue, name: "\($0.label) temperature", label: $0.label, widest: "100°")
+    }
+
+    /// Devices offered as menu-bar values, headline first (saved by raw value; see `Readout`).
+    static let barCategories: [SensorCategory] = [.cpu, .gpu, .soc, .memory, .ssd, .battery]
 
     /// Menu-bar sparkline scale: a fixed 110 C ceiling (the plausibility max) so the line height is
     /// comparable tick-to-tick and across launches, not auto-scaled to the recent window.
@@ -54,6 +60,7 @@ public final class SensorsModule: MenuBarModule {
 
         return ModuleDisplay(
             title: title,
+            readings: Self.barReadings(readings),
             graph: GraphSpec(values: history.normalized(max: Self.graphMaxC), color: Self.heatColor(cpu)),
             level: Self.meterFraction(cpu),
             details: Self.detailSections(readings)
@@ -79,6 +86,15 @@ public final class SensorsModule: MenuBarModule {
                              color: heatColor(mean), fraction: meterFraction(mean))
         }
         return rows.isEmpty ? [] : [DetailSection(title: "Average · hottest sensor", rows: rows)]
+    }
+
+    /// Average temperature of each device that has plausible readings, by category raw value.
+    static func barReadings(_ readings: [TemperatureReading]) -> [String: String] {
+        var result: [String: String] = [:]
+        for category in barCategories {
+            result[category.rawValue] = SensorMath.representative(readings, category: category).map(format)
+        }
+        return result
     }
 
     /// Meter fill: 20 °C (cold idle) → empty, 110 °C (plausibility ceiling) → full.

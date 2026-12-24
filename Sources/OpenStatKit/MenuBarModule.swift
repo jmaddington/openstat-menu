@@ -12,8 +12,10 @@ public protocol MenuBarModule: AnyObject {
     var displayName: String { get }
     /// Sampling period in seconds.
     var sampleInterval: TimeInterval { get }
-    /// SF Symbol drawn in the menu bar (the item is icon-width; values live in the dropdown).
+    /// SF Symbol drawn in the menu bar.
     var symbolName: String { get }
+    /// The short values this module can show in the bar, headline first. Never empty.
+    var readouts: [Readout] { get }
     /// Called off the main thread every `sampleInterval`. Return what to show, or nil to skip redraw.
     func sample() -> ModuleDisplay?
     /// Called on the main thread when this module's dropdown opens/closes, so expensive detail-only
@@ -31,16 +33,20 @@ public extension MenuBarModule {
 
 /// What a module wants shown in its menu-bar item on a given tick.
 public struct ModuleDisplay {
-    /// Headline value, e.g. "42%". Shown in the dropdown header and the item's tooltip (not the bar).
+    /// Headline value, e.g. "42%". Shown in the dropdown header and the item's tooltip.
     public var title: String?
+    /// Menu-bar text for each of the module's `readouts`, by readout id. Leave out what couldn't be
+    /// read this tick; the bar shows a dash for it.
+    public var readings: [String: String]
     public var graph: GraphSpec?
     /// 0...1 fill of the menu-bar icon's level bar. nil → falls back to the newest graph value.
     public var level: Double?
     /// Breakdown shown in the dropdown (empty → dropdown shows title + graph only).
     public var details: [DetailSection]
-    public init(title: String? = nil, graph: GraphSpec? = nil, level: Double? = nil,
-                details: [DetailSection] = []) {
+    public init(title: String? = nil, readings: [String: String] = [:], graph: GraphSpec? = nil,
+                level: Double? = nil, details: [DetailSection] = []) {
         self.title = title
+        self.readings = readings
         self.graph = graph
         self.level = level
         self.details = details

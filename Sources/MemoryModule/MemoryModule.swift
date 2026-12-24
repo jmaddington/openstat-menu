@@ -111,6 +111,12 @@ public final class MemoryModule: MenuBarModule {
 
     public func detailVisibilityChanged(_ visible: Bool) { detailVisible.set(visible) }
     public let sampleInterval: TimeInterval = 3
+    public let readouts = [
+        Readout("percent", name: "Memory used (%)", label: "Mem", widest: "100%"),
+        Readout("used", name: "Memory used (GB)", label: "Mem", widest: "88.8 GB"),
+        Readout("free", name: "Memory free", label: "Free", widest: "88.8 GB"),
+        Readout("pressure", name: "Memory pressure", label: "Pressure", widest: "Normal"),
+    ]
 
     private var history = SampleHistory(capacity: 60)
 
@@ -168,8 +174,11 @@ public final class MemoryModule: MenuBarModule {
             }))
         }
 
+        let title = "\(Int((usage.usedFraction * 100).rounded()))%"
         return ModuleDisplay(
-            title: "\(Int((usage.usedFraction * 100).rounded()))%",
+            title: title,
+            readings: ["percent": title, "used": fmt(usage.usedBytes), "free": fmt(usage.freeBytes),
+                       "pressure": pressure.label],
             graph: GraphSpec(values: history.normalized(max: 1), color: pressure.color),
             details: details
         )

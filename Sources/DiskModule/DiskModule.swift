@@ -51,6 +51,11 @@ public final class DiskModule: MenuBarModule {
     public let displayName = "Disk"
     public let symbolName = "internaldrive"
     public let sampleInterval: TimeInterval = 2
+    public let readouts = [
+        Readout("free", name: "Disk space free", label: "Disk", widest: "888 GB free"),
+        Readout("read", name: "Disk read speed", label: "Disk", widest: "R 888 MB/s"),
+        Readout("write", name: "Disk write speed", label: "Disk", widest: "W 888 MB/s"),
+    ]
 
     private static let volumeRefreshSeconds: Double = 30
     /// SMART health changes over weeks; re-read it every 5 minutes.
@@ -84,12 +89,15 @@ public final class DiskModule: MenuBarModule {
 
         // Throughput needs two readings; the first only sets the baseline (graph appears a tick later).
         var graph: GraphSpec?
+        var readings: [String: String] = [:]
         if let counters = Self.readCounters() {
             if let previous = previousIO,
                let rates = Self.ioRates(previous: previous.counters, current: counters,
                                         interval: Double(now.uptimeNanoseconds &- previous.at.uptimeNanoseconds) / 1e9) {
                 readHistory.push(rates.read)
                 writeHistory.push(rates.write)
+                readings["read"] = "R \(Self.formatRate(rates.read))"
+                readings["write"] = "W \(Self.formatRate(rates.write))"
                 let scale = max(readHistory.values.max() ?? 0, writeHistory.values.max() ?? 0,
                                 Self.graphFloorBytesPerSec)
                 graph = GraphSpec(
@@ -111,8 +119,11 @@ public final class DiskModule: MenuBarModule {
             }
             return nil
         }
+        let title = "\(Self.format(headline.availableBytes)) free"
+        readings["free"] = title
         return ModuleDisplay(
-            title: "\(Self.format(headline.availableBytes)) free",
+            title: title,
+            readings: readings,
             graph: graph,
             level: headline.usedFraction,
             details: Self.detailSections(volumes) + Self.healthSections(health)
