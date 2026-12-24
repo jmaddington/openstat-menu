@@ -97,7 +97,8 @@ public final class MenuBarController: NSObject {
     private func makeItem(id: String) -> NSStatusItem {
         let item = statusBar.statusItem(withLength: NSStatusItem.variableLength)
         // AIDEV-NOTE: OS-CTRL-AUTOSAVE; autosaveName makes macOS remember each item's position
-        // (incl. user cmd-drags) across relaunch, so we never reorder items manually.
+        // (incl. user cmd-drags) across relaunch, and `remove` keeps it across hide/show, so we
+        // never reorder items manually.
         item.autosaveName = "openstat.\(id)"
         if let button = item.button {
             button.title = ""
@@ -110,8 +111,13 @@ public final class MenuBarController: NSObject {
         return item
     }
 
+    /// AIDEV-NOTE: OS-CTRL-POSITION; removeStatusItem deletes the autosaved position (seen on macOS
+    /// 27), so put it back: the user's arrangement must survive hiding an item or switching modes.
     private func remove(_ item: NSStatusItem) {
+        let key = "NSStatusItem Preferred Position \(item.autosaveName ?? "")"
+        let position = UserDefaults.standard.object(forKey: key)
         statusBar.removeStatusItem(item)
+        if let position { UserDefaults.standard.set(position, forKey: key) }
     }
 
     /// Start and stop module timers so that only modules in the bar or in the open dropdown run. A
