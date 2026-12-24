@@ -40,6 +40,14 @@
 Seven menu-bar items (hide any you don't want in Settings), each the width of a normal icon with a small level bar. Click one for a
 compact dropdown; right-click for Settings, Launch at Login and Quit.
 
+Prefer numbers? In Settings > Menu Bar, show any item's value next to its icon or instead of it, or
+put everything you care about in **one combined item**: choose the values, their order and how they
+are labelled. Click a value for its dropdown.
+
+<p align="center">
+  <img src="site/img/combined-dark.png" height="24" alt="One menu-bar item showing CPU usage, CPU temperature, memory, download and upload">
+</p>
+
 | | Menu bar shows | Dropdown adds |
 |---|---|---|
 | **CPU** | total load | user/system history, a meter per core (efficiency and performance), top processes, load average, uptime, thermal pressure |
@@ -57,7 +65,8 @@ compact dropdown; right-click for Settings, Launch at Login and Quit.
 - **Updates itself.** New releases install through Sparkle, and every update is signature-checked.
 - **Light.** Samples every two to three seconds off the main thread; process lists are scanned only
   while a dropdown is open.
-- **Yours to arrange.** Turn any item off in Settings; hold ⌘ and drag to reorder them.
+- **Yours to arrange.** Icons, values or one combined item; turn any item off in Settings; hold ⌘ and
+  drag to reorder them.
 
 ## Install
 

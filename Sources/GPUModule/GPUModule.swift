@@ -15,6 +15,7 @@ public final class GPUModule: MenuBarModule {
     public let displayName = "GPU"
     public let symbolName = "square.stack.3d.up"
     public let sampleInterval: TimeInterval = 2
+    public let readouts = [Readout("usage", name: "GPU usage", label: "GPU", widest: "100%")]
 
     private var history = SampleHistory(capacity: 60)
 
@@ -37,6 +38,7 @@ public final class GPUModule: MenuBarModule {
         Log.modules.debug("GPUModule sample \(title, privacy: .public) [OS-GPU06]")
         return ModuleDisplay(
             title: title,
+            readings: ["usage": title],
             graph: GraphSpec(values: history.normalized(max: 100), color: .systemPurple),
             details: [DetailSection(title: "Last 2 minutes", rows: [
                 DetailRow("Peak", "\(Int((history.values.max() ?? percent).rounded()))%"),

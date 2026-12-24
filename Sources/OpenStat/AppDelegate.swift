@@ -33,6 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening the app again while it runs shows Settings: the way back in when macOS has hidden the
+    /// items for lack of room in the menu bar (there is no Dock icon to click).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { controller.showSettings() }
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         controller.stop()
     }

@@ -69,7 +69,7 @@ does the same. Plain `swift build`/`swift test` with CLT fail. CI (GitHub macOS 
 selected, so it runs `swift build`/`swift test` directly.
 
 **Headless UI check:** `swift run OSProbe --snapshot DIR` (with DEVELOPER_DIR set) renders the
-menu-bar icon strip and every module's dropdown, light + dark, to PNGs from live readings (with
+menu bar in each style, the Settings menu-bar pane and every module's dropdown, light + dark, to PNGs from live readings (with
 detail-only content such as top processes switched on). No menu bar needed. LOOK at these after any
 UI change.
 
@@ -89,7 +89,7 @@ behind the icons must stay mid-tone.
 
 **Website + screenshots:** `site/index.html` is the self-contained product page (not hosted
 anywhere yet); README and page share `site/img/`. Regenerate the screenshots with
-`swift run OSProbe --demo --snapshot site/img` — demo data lives in `Sources/OSProbe/Demo.swift` and
+`swift run OSProbe --demo --snapshot site/img` (commit only the images a page uses) — demo data lives in `Sources/OSProbe/Demo.swift` and
 must be kept in step with what modules emit. Never publish screenshots of live readings (they show
 the owner's processes and IP address).
 
@@ -152,9 +152,11 @@ Menu-bar system monitor (iStat Menus alternative). Modular by metric, mirroring 
 
 - `OpenStatKit` — shared contract + infra: `MenuBarModule` protocol (`sample() -> ModuleDisplay?`,
   called off-main), `SamplingScheduler` (background `DispatchSourceTimer` per module),
-  `MenuBarController` (owns one `NSStatusItem` per module, applies displays on the main thread;
-  left-click = SwiftUI dropdown, right-click = menu; runtime show/hide via `setEnabled`),
-  `StatusIcon` (the icon-width menu-bar glyph: SF Symbol + level bar, template image),
+  `MenuBarController` (owns the `NSStatusItem`s, applies displays on the main thread; left-click =
+  SwiftUI dropdown, right-click = menu; `rebuild()` makes the bar match `BarSettings`),
+  `BarSettings` (observable model of what the bar shows, saved in `Preferences`), `Readout` (a value
+  a module offers for the bar; ids are saved, never rename them), `BarStrip` (draws values as a
+  template image), `StatusIcon` (the icon-width glyph: SF Symbol + level bar, template image),
   `ModuleState` (observable latest display per module), `DetailViews`/`SettingsView` (SwiftUI),
   `ProcessSampler` (per-process CPU time + physical footprint for "Top processes"),
   `DetailSnapshot` (offscreen PNGs), `SampleHistory`, `Log`.
@@ -174,8 +176,14 @@ None of the metrics need root; the optional helper only widens the process lists
 
 ## UI rules (user decisions, 2026-12-02)
 
-- **Menu bar:** every item is ONE icon wide (`StatusIcon`). No text, no sparklines in the bar; the
-  value goes in the tooltip and the dropdown.
+- **Menu bar (2026-12-23, replaces "icons only"):** the default stays one icon per module
+  (`StatusIcon`); text is opt-in in Settings > Menu Bar. Either each item gets a look (icon / icon
+  and value / value), or ONE combined item shows the values the user picks, in their order, labelled
+  by icons, names or nothing. No sparklines in the bar. Text is drawn by `BarStrip` with reserved
+  widths, so ticks never shift the bar. A click on a value in the combined item opens that module's
+  dropdown, with tabs to every other module.
+- **Always a way back in:** `BarSettings` never yields an empty bar, and opening the app again while
+  it runs shows Settings (macOS hides items that don't fit, and there is no Dock icon).
 - **Dropdowns:** compact (272 pt wide, aim under ~420 pt tall — must fit a laptop screen). Every
   block is a rounded card. Modules describe content only: a `GraphSpec` history (`.area` line, or
   two-series bars `.stacked` / `.mirrored`, with a legend), a stacked `BarSegment` bar for shares of
@@ -203,7 +211,8 @@ None of the metrics need root; the optional helper only widens the process lists
 
 ## Conventions & Patterns
 
-- **Per-module pattern:** blocking syscalls in `sample()` (off-main); popover content goes in
+- **Per-module pattern:** declare `readouts` (headline first) and fill `ModuleDisplay.readings` with
+  their text; blocking syscalls in `sample()` (off-main); popover content goes in
   `ModuleDisplay.details` (`DetailSection`/`DetailRow`), so modules never touch UI; factor the derivation into a
   pure `static func` / free function that is unit-tested (delta math, decode, filters). First
   sample that lacks a baseline returns `nil` (no bogus reading). Free kernel buffers on every path.

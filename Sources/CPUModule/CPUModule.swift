@@ -14,6 +14,10 @@ public final class CPUModule: MenuBarModule {
     public let displayName = "CPU"
     public let symbolName = "cpu"
     public let sampleInterval: TimeInterval = 2
+    public let readouts = [
+        Readout("usage", name: "CPU usage", label: "CPU", widest: "100%"),
+        Readout("load", name: "Load average (1 minute)", label: "Load", widest: "88.88"),
+    ]
 
     /// Two minutes of user / system share (percent), stacked in the dropdown graph.
     private var userHistory = SampleHistory(capacity: 60)
@@ -67,14 +71,18 @@ public final class CPUModule: MenuBarModule {
         if let processRows {
             details.append(DetailSection(title: "Top processes", rows: processRows))
         }
+        let loads = Self.loadAverages()
+        var readings = ["usage": title]
+        readings["load"] = loads.first
         details.append(DetailSection(rows: [
-            DetailRow("Load average", Self.loadAverage()),
+            DetailRow("Load average", loads.isEmpty ? "—" : loads.joined(separator: "  ")),
             DetailRow("Uptime", Self.formatUptime(Self.uptimeSeconds())),
             Self.thermalRow(ProcessInfo.processInfo.thermalState),
         ]))
 
         return ModuleDisplay(
             title: title,
+            readings: readings,
             graph: GraphSpec(
                 values: userHistory.normalized(max: 100), color: .systemBlue,
                 secondary: systemHistory.normalized(max: 100), secondaryColor: .systemRed,
@@ -124,11 +132,11 @@ public final class CPUModule: MenuBarModule {
         return result
     }()
 
-    /// 1-, 5- and 15-minute load averages, e.g. "2.31  1.98  1.75".
-    private static func loadAverage() -> String {
+    /// 1-, 5- and 15-minute load averages, e.g. ["2.31", "1.98", "1.75"]; empty if unavailable.
+    private static func loadAverages() -> [String] {
         var loads = [Double](repeating: 0, count: 3)
-        guard getloadavg(&loads, 3) == 3 else { return "—" }
-        return loads.map { String(format: "%.2f", $0) }.joined(separator: "  ")
+        guard getloadavg(&loads, 3) == 3 else { return [] }
+        return loads.map { String(format: "%.2f", $0) }
     }
 
     private static func uptimeSeconds() -> TimeInterval {

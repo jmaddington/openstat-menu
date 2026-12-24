@@ -143,4 +143,15 @@ final class SensorsModuleTests: XCTestCase {
         XCTAssertEqual(SensorsReader.fourCharString(SensorMath.fourCharCode("Tp0T")), "Tp0T")
         XCTAssertEqual(SensorsReader.fourCharString(SensorMath.fourCharCode("Tg0T")), "Tg0T")
     }
+
+    func testBarReadingsAverageEachDeviceAndSkipMissingOnes() {
+        let readings = [
+            TemperatureReading(name: "Tp01", category: .cpu, celsius: 50, source: .smc),
+            TemperatureReading(name: "Tp02", category: .cpu, celsius: 61, source: .smc),
+            TemperatureReading(name: "Tg01", category: .gpu, celsius: 48, source: .smc),
+            TemperatureReading(name: "TB0T", category: .battery, celsius: -20, source: .smc),
+        ]
+        XCTAssertEqual(SensorsModule.barReadings(readings), ["cpu": "56°", "gpu": "48°"])
+        XCTAssertEqual(SensorsModule().readouts.first?.id, "cpu")
+    }
 }

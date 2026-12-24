@@ -12,6 +12,8 @@ public final class ModuleState: ObservableObject {
     /// 0...1 fill of the menu-bar icon's level bar.
     @Published public private(set) var level: Double = 0
     @Published public private(set) var title: String?
+    /// Latest menu-bar text by readout id (see `Readout`).
+    @Published public private(set) var readings: [String: String] = [:]
     @Published public private(set) var graphValues: [Double] = []
     @Published public private(set) var graphColor: NSColor = .controlAccentColor
     /// The full latest graph (series, style, legend); graphValues/graphColor mirror its first series.
@@ -28,6 +30,7 @@ public final class ModuleState: ObservableObject {
 
     public func update(with display: ModuleDisplay) {
         title = display.title
+        readings = display.readings
         if let graph = display.graph {
             self.graph = graph
             graphValues = graph.values

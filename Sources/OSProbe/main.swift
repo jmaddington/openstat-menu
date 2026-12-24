@@ -43,7 +43,8 @@ for module in (demo ? [] : modules) {
     let display = module.sample()
     let title = display?.title ?? "(nil)"
     if title == "(nil)" { anyNil = true }
-    print("  \(module.displayName.padding(toLength: 12, withPad: " ", startingAt: 0))  \(title)")
+    let readings = module.readouts.map { "\($0.id)=\(display?.readings[$0.id] ?? "-")" }.joined(separator: "  ")
+    print("  \(module.displayName.padding(toLength: 12, withPad: " ", startingAt: 0))  \(title)  [\(readings)]")
     guard let display else { continue }
     let state = ModuleState(id: module.id, displayName: module.displayName, symbolName: module.symbolName)
     state.update(with: display)
@@ -62,7 +63,19 @@ if let snapshotDir {
     MainActor.assumeIsolated {
         for dark in [false, true] {
             let suffix = dark ? "dark" : "light"
-            write(DetailSnapshot.menuBarPNG(for: states, dark: dark), "menubar-\(suffix).png")
+            write(DetailSnapshot.menuBarPNG(for: states, modules: modules, dark: dark), "menubar-\(suffix).png")
+            write(DetailSnapshot.menuBarPNG(for: states, modules: modules, style: .iconAndValue, dark: dark),
+                  "menubar-values-\(suffix).png")
+            write(DetailSnapshot.combinedBarPNG(for: states, modules: modules, labels: .icons, dark: dark),
+                  "combined-\(suffix).png")
+            write(DetailSnapshot.combinedBarPNG(for: states, modules: modules, labels: .names, dark: dark),
+                  "combined-names-\(suffix).png")
+            write(DetailSnapshot.combinedPNG(for: states, selectedID: "cpu", dark: dark),
+                  "combined-dropdown-\(suffix).png")
+            for mode in [BarMode.separate, .combined] {
+                write(DetailSnapshot.settingsPNG(modules: modules, mode: mode, dark: dark),
+                      "settings-\(mode.rawValue)-\(suffix).png")
+            }
             for state in states {
                 write(DetailSnapshot.png(for: state, dark: dark), "\(state.id)-\(suffix).png")
             }
