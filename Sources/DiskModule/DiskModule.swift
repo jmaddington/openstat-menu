@@ -53,8 +53,8 @@ public final class DiskModule: MenuBarModule {
     public let sampleInterval: TimeInterval = 2
     public let readouts = [
         Readout("free", name: "Disk space free", label: "Disk", widest: "888 GB free"),
-        Readout("read", name: "Disk read speed", label: "Disk", widest: "R 888 MB/s"),
-        Readout("write", name: "Disk write speed", label: "Disk", widest: "W 888 MB/s"),
+        Readout("read", name: "Disk read speed", label: "Disk", widest: "R 88 MB/s"),
+        Readout("write", name: "Disk write speed", label: "Disk", widest: "W 88 MB/s"),
     ]
 
     private static let volumeRefreshSeconds: Double = 30

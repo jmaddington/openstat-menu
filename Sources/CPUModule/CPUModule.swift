@@ -15,8 +15,8 @@ public final class CPUModule: MenuBarModule {
     public let symbolName = "cpu"
     public let sampleInterval: TimeInterval = 2
     public let readouts = [
-        Readout("usage", name: "CPU usage", label: "CPU", widest: "100%"),
-        Readout("load", name: "Load average (1 minute)", label: "Load", widest: "88.88"),
+        Readout("usage", name: "CPU usage", label: "CPU", widest: "88%"),
+        Readout("load", name: "Load average (1 minute)", label: "Load", widest: "8.88"),
     ]
 
     /// Two minutes of user / system share (percent), stacked in the dropdown graph.

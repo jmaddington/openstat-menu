@@ -70,4 +70,12 @@ final class BarStripTests: XCTestCase {
         XCTAssertEqual(BarStrip.shortened("MacBook Pro Speakers"), "MacBook Pro Speakers")
         XCTAssertEqual(BarStrip.shortened("Jonathan's Living Room HomePod"), "Jonathan's Living Roo…")
     }
+
+    func testNarrowSymbolsTakeOnlyTheirOwnWidth() {
+        func width(_ symbol: String) -> CGFloat {
+            BarStrip.image([.init(moduleID: "m", symbolName: symbol, text: "58°")]).size.width
+        }
+        XCTAssertLessThan(width("thermometer.medium"), width("cpu"))
+        XCTAssertEqual(StatusIcon.symbolSize("no.such.symbol", fitting: NSSize(width: 16, height: 16)), .zero)
+    }
 }

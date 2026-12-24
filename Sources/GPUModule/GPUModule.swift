@@ -15,7 +15,7 @@ public final class GPUModule: MenuBarModule {
     public let displayName = "GPU"
     public let symbolName = "square.stack.3d.up"
     public let sampleInterval: TimeInterval = 2
-    public let readouts = [Readout("usage", name: "GPU usage", label: "GPU", widest: "100%")]
+    public let readouts = [Readout("usage", name: "GPU usage", label: "GPU", widest: "88%")]
 
     private var history = SampleHistory(capacity: 60)
 

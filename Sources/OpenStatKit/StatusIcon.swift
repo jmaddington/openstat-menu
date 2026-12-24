@@ -34,12 +34,20 @@ public enum StatusIcon {
 
     /// Draw an SF Symbol centred in `box`, scaled down to fit but keeping its proportions.
     static func drawSymbol(_ name: String, in box: NSRect) {
-        let config = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .regular)
-        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config) else { return }
-        let s = symbol.size
+        let size = symbolSize(name, fitting: box.size)
+        symbol(name)?.draw(in: NSRect(x: box.midX - size.width / 2, y: box.midY - size.height / 2,
+                                      width: size.width, height: size.height))
+    }
+
+    /// The size `drawSymbol` gives a symbol in a box of `box`; zero for an unknown name.
+    static func symbolSize(_ name: String, fitting box: NSSize) -> NSSize {
+        guard let s = symbol(name)?.size, s.width > 0, s.height > 0 else { return .zero }
         let scale = min(1, min(box.width / s.width, box.height / s.height))
-        let w = s.width * scale, h = s.height * scale
-        symbol.draw(in: NSRect(x: box.midX - w / 2, y: box.midY - h / 2, width: w, height: h))
+        return NSSize(width: s.width * scale, height: s.height * scale)
+    }
+
+    private static func symbol(_ name: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12.5, weight: .regular))
     }
 }

@@ -33,8 +33,9 @@ public enum BarStrip {
     private static let symbolBox: CGFloat = 16
     private static let symbolGap: CGFloat = 3
     private static let labelGap: CGFloat = 4
-    private static let gap: CGFloat = 12
-    private static let joinedGap: CGFloat = 7
+    /// Between values. Tight on purpose (user request 2026-12-23): room in the bar is scarce.
+    private static let gap: CGFloat = 8
+    private static let joinedGap: CGFloat = 5
     /// Longest text drawn in full (device names can be any length).
     private static let maxCharacters = 22
 
@@ -86,13 +87,18 @@ public enum BarStrip {
     }
 
     private static func prefixWidth(_ segment: Segment) -> CGFloat {
-        (segment.symbolName == nil ? 0 : symbolBox + symbolGap)
+        (segment.symbolName.map { symbolWidth($0) + symbolGap } ?? 0)
             + (segment.label.map { measure($0, labelFont) + labelGap } ?? 0)
     }
 
     private static func width(_ segment: Segment) -> CGFloat {
         let text = measure(shortened(segment.text), valueFont)
         return prefixWidth(segment) + max(text, segment.widest.map { measure($0, valueFont) } ?? 0)
+    }
+
+    /// Narrow symbols (the thermometer) take only their own width, not the full box.
+    private static func symbolWidth(_ name: String) -> CGFloat {
+        ceil(StatusIcon.symbolSize(name, fitting: NSSize(width: symbolBox, height: symbolBox)).width)
     }
 
     private static func measure(_ text: String, _ font: NSFont) -> CGFloat {
@@ -114,9 +120,10 @@ public enum BarStrip {
             for (segment, span) in zip(segments, spans) {
                 var x = span.lowerBound
                 if let symbolName = segment.symbolName {
+                    let width = symbolWidth(symbolName)
                     StatusIcon.drawSymbol(symbolName, in: NSRect(x: x, y: (height - symbolBox) / 2,
-                                                                 width: symbolBox, height: symbolBox))
-                    x += symbolBox + symbolGap
+                                                                 width: width, height: symbolBox))
+                    x += width + symbolGap
                 }
                 if let label = segment.label {
                     draw(label, labelFont, x: x)
