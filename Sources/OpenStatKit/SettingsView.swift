@@ -1,36 +1,145 @@
 import AppKit
 import SwiftUI
 
-/// Settings window content: per-module show/hide (applied live) and Launch at Login.
+/// Settings window content, in two panes: what the menu bar shows (applied live), and the rest.
 ///
-/// AIDEV-NOTE: OS-SETTINGS; toggles go through MenuBarController.setEnabled so the status item
-/// appears/disappears immediately and the choice persists in Preferences. At least one module must
-/// stay visible, otherwise the user loses every way back into the app (no Dock icon).
+/// AIDEV-NOTE: OS-SETTINGS; the menu-bar pane edits `BarSettings`, which saves each change and tells
+/// MenuBarController to redraw. At least one item (or one value in the combined item) must stay
+/// visible, otherwise the user loses the way back into the app (no Dock icon).
 struct SettingsView: View {
-    struct Entry: Identifiable {
-        let id: String
-        let name: String
-    }
+    enum Pane { case menuBar, general }
 
-    let entries: [Entry]
-    let isEnabled: (String) -> Bool
-    let setEnabled: (String, Bool) -> Void
+    @ObservedObject var bar: BarSettings
     /// Nil when this copy can't update itself (e.g. `swift run`); the Updates section is then hidden.
     var updates: UpdateModel?
+    @State var pane = Pane.menuBar
 
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Pane", selection: $pane) {
+                Text("Menu Bar").tag(Pane.menuBar)
+                Text("General").tag(Pane.general)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .padding(.top, 14)
+
+            switch pane {
+            case .menuBar: MenuBarPane(bar: bar)
+            case .general: GeneralPane(updates: updates)
+            }
+        }
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+/// Settings > Menu Bar: separate items with a look each, or one combined item with chosen values.
+private struct MenuBarPane: View {
+    @ObservedObject var bar: BarSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Show as", selection: Binding(get: { bar.mode }, set: { bar.setMode($0) })) {
+                    Text("Separate items").tag(BarMode.separate)
+                    Text("One combined item").tag(BarMode.combined)
+                }
+            }
+            switch bar.mode {
+            case .separate: separateItems
+            case .combined: combinedItem
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+
+    private var separateItems: some View {
+        Section("Items") {
+            ForEach(bar.modules) { module in
+                HStack {
+                    Label(module.name, systemImage: module.symbolName)
+                    Spacer()
+                    if bar.isVisible(module.id) {
+                        Picker("Look", selection: Binding(get: { bar.style(for: module.id) },
+                                                          set: { bar.setStyle($0, moduleID: module.id) })) {
+                            ForEach(BarStyle.allCases, id: \.self) { Text($0.name).tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .accessibilityLabel("\(module.name) look")
+                    }
+                    Toggle("Show \(module.name)", isOn: Binding(get: { bar.isVisible(module.id) },
+                                                                set: { bar.setEnabled($0, moduleID: module.id) }))
+                        .toggleStyle(.switch).labelsHidden()
+                        .disabled(bar.isLastVisible(module.id))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var combinedItem: some View {
+        let shown = bar.visibleReadouts
+        let shownKeys = Set(shown.map(\.key))
+        Section {
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, choice in
+                HStack(spacing: 10) {
+                    Label(choice.readout.name, systemImage: choice.module.symbolName)
+                    Spacer()
+                    rowButton("chevron.up", "Move \(choice.readout.name) left") { bar.moveReadout(choice.key, by: -1) }
+                        .disabled(index == 0)
+                    rowButton("chevron.down", "Move \(choice.readout.name) right") { bar.moveReadout(choice.key, by: 1) }
+                        .disabled(index == shown.count - 1)
+                    rowButton("minus.circle", "Remove \(choice.readout.name)") { bar.removeReadout(choice.key) }
+                        .disabled(shown.count == 1)
+                }
+            }
+            Menu("Add Value") {
+                ForEach(bar.modules) { module in
+                    let left = bar.allReadouts.filter { $0.module.id == module.id && !shownKeys.contains($0.key) }
+                    if !left.isEmpty {
+                        Section(module.name) {
+                            ForEach(left) { choice in
+                                Button(choice.readout.name) { bar.addReadout(choice.key) }
+                            }
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+            .disabled(shown.count == bar.allReadouts.count)
+        } header: {
+            Text("Values, left to right")
+        }
+        Section {
+            Picker("Label values with", selection: Binding(get: { bar.labels }, set: { bar.setLabels($0) })) {
+                ForEach(BarLabels.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+        } footer: {
+            Text("Click a value in the menu bar for its details. macOS hides an item that doesn't fit; if this one disappears, open OpenStat again and remove a value or two.")
+                .font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func rowButton(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 16, height: 16).contentShape(Rectangle()) }
+            .buttonStyle(.borderless)
+            .help(name).accessibilityLabel(name)
+    }
+}
+
+/// Settings > General: login item, the administrator helper and updates.
+private struct GeneralPane: View {
+    var updates: UpdateModel?
     @ObservedObject private var helper = PrivilegedHelper.shared
-    @State private var enabled: [String: Bool] = [:]
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
 
     var body: some View {
         Form {
-            Section("Menu bar items") {
-                ForEach(entries) { entry in
-                    Toggle(entry.name, isOn: binding(for: entry.id))
-                        .disabled(isLastEnabled(entry.id))
-                }
-            }
-            Section("General") {
+            Section {
                 Toggle("Launch at Login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { newValue in
                         LaunchAtLogin.setEnabled(newValue)
@@ -46,10 +155,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 360)
-        .fixedSize(horizontal: false, vertical: true)
+        .scrollContentBackground(.hidden)
         .onAppear {
-            enabled = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, isEnabled($0.id)) })
             launchAtLogin = LaunchAtLogin.isEnabled
             helper.refresh()
         }
@@ -57,20 +164,6 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             helper.refresh()
         }
-    }
-
-    private func isLastEnabled(_ id: String) -> Bool {
-        enabled[id] == true && enabled.values.filter { $0 }.count == 1
-    }
-
-    private func binding(for id: String) -> Binding<Bool> {
-        Binding(
-            get: { enabled[id] ?? true },
-            set: { newValue in
-                enabled[id] = newValue
-                setEnabled(id, newValue)
-            }
-        )
     }
 }
 

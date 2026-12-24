@@ -99,6 +99,87 @@ struct ModuleDetailView: View {
     }
 }
 
+/// Which module the open dropdown shows, out of all of them.
+final class DetailTabs: ObservableObject {
+    let states: [ModuleState]
+    @Published private(set) var selectedID: String
+    var onSelect: (String) -> Void = { _ in }
+
+    init(states: [ModuleState], selectedID: String) {
+        self.states = states
+        self.selectedID = selectedID
+    }
+
+    var selected: ModuleState? { states.first { $0.id == selectedID } }
+
+    func select(_ id: String) {
+        selectedID = id
+        onSelect(id)
+    }
+}
+
+/// A status item's dropdown: one module's detail and, for the combined item, tabs to every other
+/// module (including those with no value in the bar).
+struct DetailPanel: View {
+    @ObservedObject var tabs: DetailTabs
+    let showsTabs: Bool
+    var openSettings: () -> Void
+    var quit: () -> Void
+    var interactive = true
+    var perform: (String) -> Void = { _ in }
+    var updates: UpdateModel?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if showsTabs {
+                HStack(spacing: 2) {
+                    ForEach(tabs.states, id: \.id) { state in
+                        TabButton(state: state, isSelected: state.id == tabs.selectedID, interactive: interactive) {
+                            tabs.select(state.id)
+                        }
+                    }
+                }
+                .padding(.horizontal, 10).padding(.top, 10)
+            }
+            if let state = tabs.selected {
+                ModuleDetailView(state: state, openSettings: openSettings, quit: quit,
+                                 interactive: interactive, perform: perform, updates: updates)
+            }
+        }
+        .frame(width: ModuleDetailView.width)
+    }
+}
+
+private struct TabButton: View {
+    let state: ModuleState
+    let isSelected: Bool
+    let interactive: Bool
+    let select: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        if interactive {
+            Button(action: select) { label.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .onHover { hovering = $0 }
+                .help(state.displayName)
+                .accessibilityLabel(state.displayName)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
+        Image(systemName: state.symbolName)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundColor(isSelected ? .primary : .secondary)
+            .frame(maxWidth: .infinity).frame(height: 24)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.primary.opacity(isSelected ? 0.12 : (hovering ? 0.06 : 0))))
+    }
+}
+
 /// The rounded panel every block of a dropdown sits in.
 private struct Card<Content: View>: View {
     @ViewBuilder var content: Content
